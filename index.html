@@ -3487,7 +3487,7 @@ function renderCardTab(){
       if(e.goal){
         var met = e.goalSpent >= e.goal;
         goalMarker = '<div class="accbar-goal'+(met?' met':'')+'" style="left:'+accTierPos(e.goal)+'%" title="실적 목표 '+won(e.goal)+'"></div>';
-        goalTag = '<div class="accbar-goaltag'+(met?' met':'')+'">🎯 실적 '+goalLabel(e.goal)+' · '+
+        goalTag = '<div class="accbar-goaltag'+(met?' met':'')+'">실적 '+goalLabel(e.goal)+' · '+
           (met ? '✓ 채움' : won(e.goal - e.goalSpent)+' 남음')+
           (e.goalSpent !== e.total ? ' <small>(실적 인정 '+won(e.goalSpent)+')</small>' : '')+'</div>';
       }
