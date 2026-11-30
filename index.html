@@ -340,6 +340,20 @@ table.bprev tr.hdr td{color:var(--text-dim);background:var(--card-2);}
 .accbar-fill-other{height:100%;background:var(--other);}
 .accbar-sub{display:flex;justify-content:space-between;font-size:11px;color:var(--text-dim);margin-top:5px;}
 .accbar-sub b{color:var(--text);font-weight:700;}
+/* 구간형 막대: 0 / 30만 / 50만 / 100만 / 그 이상 을 같은 폭 4칸으로 */
+.accbar-scale{position:relative;height:14px;font-size:10.5px;color:var(--text-dim);margin:2px 0 8px;}
+.accbar-scale span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;}
+.accbar-scale span:first-child{transform:none;}
+.accbar-trackwrap{position:relative;}
+.accbar-track.tiered{position:relative;}
+.accbar-tick{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--card);opacity:.9;z-index:1;}
+.accbar-track.tiered .accbar-fill-wrap{position:relative;}
+.accbar-row.zero .nm,.accbar-row.zero .accbar-top > span:last-child{color:var(--text-dim);font-weight:500;}
+.accbar-goal{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--text);z-index:2;box-shadow:0 0 0 1.5px var(--card);}
+.accbar-goal.met{background:var(--good);}
+.accbar-goaltag{display:inline-flex;align-items:center;gap:4px;margin-top:6px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;background:var(--track);color:var(--text);}
+.accbar-goaltag.met{background:color-mix(in srgb, var(--good) 14%, transparent);color:var(--good);}
+.accbar-goaltag small{font-weight:500;color:var(--text-dim);font-size:10.5px;}
 .goalrow{margin-bottom:9px;}
 .goalrow:last-child{margin-bottom:0;}
 .goalrow-top{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;margin-bottom:3px;}
@@ -358,6 +372,7 @@ table.bprev tr.hdr td{color:var(--text-dim);background:var(--card-2);}
 .acc-legend-key .dot.fixed{background:var(--fixed);}
 .acc-legend-key .dot.variable{background:var(--primary);}
 .acc-legend-key .dot.other{background:var(--other);}
+.acc-legend-key .goalkey{width:3px;height:11px;border-radius:2px;background:var(--text);display:inline-block;flex:none;}
 .billrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);}
 .billrow:last-child{border-bottom:none;}
 .billrow .nm{flex:0 0 auto;min-width:72px;font-size:13px;font-weight:700;}
@@ -1508,7 +1523,7 @@ var STORAGE_KEY = "kr_cashflow_dashboard_v2";
 /* 파일 내용이 바뀔 때마다 이 값도 같이 바꿔주세요.
    iOS 홈화면 바로가기는 캐시를 오래 들고 있어서, 이 값이 서버 파일과 다르면
    "새 버전이 있어요" 배너를 띄워 강제 새로고침을 유도합니다. */
-var APP_VERSION = "2026-11-27-01";
+var APP_VERSION = "2026-11-30-01";
 /* =========================================================
    FIREBASE 접속 주소
    여기를 비워두면 앱 안의 [설정] 화면에서 직접 입력할 수 있습니다.
@@ -3363,6 +3378,21 @@ function renderAccBoxCollapse(){
   head.classList.toggle("open", isOpen);
 }
 
+/* 카드별 소비금액 막대의 눈금: 0~30만, 30~50만, 50~100만, 100만~ 을 같은 폭으로 그림.
+   마지막 칸(그 이상)은 100만~200만을 채우고, 200만 넘으면 꽉 찬다. */
+var ACC_TIER_STEPS = [0, 300000, 500000, 1000000, 2000000];
+function accTierPos(v){
+  v = Number(v) || 0;
+  if(v <= 0) return 0;
+  var seg = 100 / (ACC_TIER_STEPS.length - 1);
+  for(var i = 1; i < ACC_TIER_STEPS.length; i++){
+    if(v <= ACC_TIER_STEPS[i]) return seg*(i-1) + seg*(v - ACC_TIER_STEPS[i-1])/(ACC_TIER_STEPS[i] - ACC_TIER_STEPS[i-1]);
+  }
+  return 100;
+}
+/* 30만, 50만처럼 만원 단위로 딱 떨어지면 짧게, 아니면 원 단위 그대로 */
+function goalLabel(v){ return (v % 10000 === 0) ? (v/10000).toLocaleString("ko-KR") + "만" : won(v); }
+
 function renderCardTab(){
   renderAccList();
   renderBillGoalSection();
@@ -3410,7 +3440,18 @@ function renderCardTab(){
     var fixed = byAccFixed[a.id]||0;
     var variable = total - fixed;
     var hasBill = useBills && Number((a.bills||{})[billMk]) > 0;
-    return {name:a.name, total:total, fixed:fixed, variable:variable, hasBill:hasBill};
+    // 실적 목표: 보고 있는 달 기준으로, 실적 설정(고정비 포함 여부·제외 항목)을 그대로 적용해 계산
+    var goal = (ui.viewMode !== "all" && a.goalAmount > 0) ? a.goalAmount : 0;
+    var goalSpent = 0;
+    if(goal){
+      allExpense.forEach(function(t){
+        if(t.account !== a.id) return;
+        if(!a.includeFixed && isFixedTx(t)) return;
+        if(isExcludedFromGoal(a, t)) return;
+        goalSpent += Number(t.amount)||0;
+      });
+    }
+    return {name:a.name, total:total, fixed:fixed, variable:variable, hasBill:hasBill, goal:goal, goalSpent:goalSpent};
   }).sort(function(a,b){ return b.total-a.total; });
   if(noAcc.total > 0){
     accEntries.push({name:"계좌 미지정 (현금 등)", total:noAcc.total, fixed:noAcc.fixed, variable:noAcc.total-noAcc.fixed, hasBill:false});
@@ -3418,21 +3459,43 @@ function renderCardTab(){
   var accGrand = accEntries.reduce(function(s,e){ return s + e.total; }, 0);
 
   document.getElementById("accLegendKey").innerHTML =
-    '<span><i class="dot fixed"></i>고정비</span><span><i class="dot variable"></i>변동비</span>';
+    '<span><i class="dot fixed"></i>고정비</span><span><i class="dot variable"></i>변동비</span>'+
+    (accEntries.some(function(e){ return e.goal; }) ? '<span><i class="goalkey"></i>실적 목표</span>' : '');
 
   var accBox = document.getElementById("accBreakdown");
   if(accEntries.length === 0){
     accBox.innerHTML = '<div class="empty-state">등록된 카드/계좌가 없어요.</div>';
   } else {
-    accBox.innerHTML = accEntries.map(function(e){
-      var t = e.total || 1;
-      var fixedPct = Math.round(e.fixed/t*100);
+    var tickHtml = ACC_TIER_STEPS.slice(1, -1).map(function(v){
+      return '<i class="accbar-tick" style="left:'+accTierPos(v)+'%"></i>';
+    }).join("");
+    var scaleHtml = '<div class="accbar-scale" aria-hidden="true">'+
+      ACC_TIER_STEPS.slice(0, -1).map(function(v){ return '<span style="left:'+accTierPos(v)+'%">'+(v ? goalLabel(v) : '0원')+'</span>'; }).join("")+
+      '<span style="left:'+(accTierPos(ACC_TIER_STEPS[ACC_TIER_STEPS.length-2]) + 100)/2+'%">그 이상</span></div>';
+    accBox.innerHTML = scaleHtml + accEntries.map(function(e){
+      var fillPct = accTierPos(e.total);
+      var fixedShare = e.total ? e.fixed/e.total*100 : 0;
+      var fixedPct = Math.round(fixedShare);
       var varPct = Math.max(0, 100 - fixedPct);
-      var subs = ['고정비 <b>'+won(e.fixed)+'</b>'+(e.total ? ' ('+fixedPct+'%)' : ''),
-                  '변동비 <b>'+won(e.variable)+'</b>'+(e.total ? ' ('+varPct+'%)' : '')];
-      return '<div class="accbar-row"><div class="accbar-top"><span class="nm">'+escapeHtml(e.name)+(e.hasBill?' <span style="font-weight:400;color:var(--text-dim);">✓ 카드값 반영됨</span>':'')+'</span><span>'+won(e.total)+'</span></div>'+
-        '<div class="accbar-track"><div class="accbar-fill-wrap" style="width:100%"><div class="accbar-fill-fixed" style="width:'+fixedPct+'%"></div><div class="accbar-fill-variable" style="width:'+varPct+'%"></div></div></div>'+
-        '<div class="accbar-sub"><span>'+subs.join('</span><span>')+'</span></div>'+
+      var parts = '';
+      if(e.fixed > 0) parts += '<div class="accbar-fill-fixed" style="width:'+fixedShare+'%"></div>';
+      if(e.variable > 0) parts += '<div class="accbar-fill-variable" style="width:'+(100-fixedShare)+'%"></div>';
+      var subs = e.total
+        ? '<span>고정비 <b>'+won(e.fixed)+'</b> ('+fixedPct+'%)</span><span>변동비 <b>'+won(e.variable)+'</b> ('+varPct+'%)</span>'
+        : '<span>사용 없음</span>';
+      var goalMarker = '', goalTag = '';
+      if(e.goal){
+        var met = e.goalSpent >= e.goal;
+        goalMarker = '<div class="accbar-goal'+(met?' met':'')+'" style="left:'+accTierPos(e.goal)+'%" title="실적 목표 '+won(e.goal)+'"></div>';
+        goalTag = '<div class="accbar-goaltag'+(met?' met':'')+'">실적 '+goalLabel(e.goal)+' · '+
+          (met ? '✓ 채움' : won(e.goal - e.goalSpent)+' 남음')+
+          (e.goalSpent !== e.total ? ' <small>(실적 인정 '+won(e.goalSpent)+')</small>' : '')+'</div>';
+      }
+      return '<div class="accbar-row'+(e.total ? '' : ' zero')+'"><div class="accbar-top"><span class="nm">'+escapeHtml(e.name)+(e.hasBill?' <span style="font-weight:400;color:var(--text-dim);">✓ 카드값 반영됨</span>':'')+'</span><span>'+won(e.total)+'</span></div>'+
+        '<div class="accbar-trackwrap"><div class="accbar-track tiered">'+
+          '<div class="accbar-fill-wrap" style="width:'+fillPct+'%">'+parts+'</div>'+tickHtml+
+        '</div>'+goalMarker+'</div>'+
+        '<div class="accbar-sub">'+subs+'</div>'+goalTag+
       '</div>';
     }).join("") +
     '<div class="acctotal"><span>합계<small>홈 "지출"과 같은 기준 (저축 제외'+(settleSum > 0 ? ', n빵 정산분 '+won(settleSum)+' 포함' : '')+')</small></span><span>'+won(accGrand)+'</span></div>';
