@@ -540,6 +540,12 @@ table.plantable .plan-rowtag{font-size:9.5px;color:var(--primary);background:var
 .evttl{font-size:13.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .evsub{font-size:11px;color:var(--text-dim);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .calsum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;}
+.scopebox{background:var(--primary-dim);border-radius:12px;padding:12px 12px 10px;margin-bottom:14px;}
+.scopelabel{font-size:12.5px;font-weight:700;color:var(--primary);margin-bottom:8px;}
+.scopetoggle{margin-bottom:8px;gap:6px;}
+.scopetoggle button{font-size:13px;padding:9px 4px;}
+.typetoggle button.active[data-scope]{background:var(--primary);color:var(--card);border-color:var(--primary);}
+.scopehint{font-size:11.5px;color:var(--text-dim);line-height:1.5;}
 .typetoggle button.active[data-owner]{background:var(--primary-dim);color:var(--primary);border-color:var(--primary);}
 .catpickrow{display:flex;gap:8px;}
 /* 카드별 고정비 표 */
@@ -1147,6 +1153,15 @@ table.bprev tr.hdr td{background:var(--card-2);}
 <div class="overlay" id="txOverlay">
   <div class="modal">
     <h3 id="txModalTitle">내역 추가</h3>
+    <div class="scopebox" id="fScopeBox" style="display:none;">
+      <div class="scopelabel">🔁 어디까지 바꿀까요?</div>
+      <div class="typetoggle scopetoggle" id="fScopeToggle">
+        <button type="button" data-scope="this">이번 달만</button>
+        <button type="button" data-scope="from">이번 달부터</button>
+        <button type="button" data-scope="all">전체</button>
+      </div>
+      <div class="scopehint" id="fScopeHint"></div>
+    </div>
     <div class="typetoggle" id="txTypeToggle">
       <button data-type="income">수입</button>
       <button data-type="expense">지출</button>
@@ -1542,7 +1557,7 @@ var STORAGE_KEY = "kr_cashflow_dashboard_v2";
 /* 파일 내용이 바뀔 때마다 이 값도 같이 바꿔주세요.
    iOS 홈화면 바로가기는 캐시를 오래 들고 있어서, 이 값이 서버 파일과 다르면
    "새 버전이 있어요" 배너를 띄워 강제 새로고침을 유도합니다. */
-var APP_VERSION = "2026-12-07-01";
+var APP_VERSION = "2026-12-09-01";
 /* =========================================================
    FIREBASE 접속 주소
    여기를 비워두면 앱 안의 [설정] 화면에서 직접 입력할 수 있습니다.
@@ -2586,16 +2601,6 @@ function wireTxRowClicks(containerId, list){
       if(!tx) return;
       if(tx.autoBill){
         showConfirm("자동 계산된 금액", "카드값에서 직접 입력한 내역을 뺀 나머지예요. 상세 내역을 추가로 입력하면 이 금액이 자동으로 줄어들어요. 카드값은 카드 탭 ⋯ 메뉴에서 수정할 수 있어요.", null, true);
-        return;
-      }
-      if(tx.recurringId){
-        showConfirm(
-          "반복 고정비 수정",
-          "이번 달 내역만 고칠까요, 등록된 다른 달의 고정비도 함께 고칠까요?",
-          function(){ openTxModal(tx, "this"); },
-          false,
-          { okLabel: "이 달만", okLabel2: "전체 함께", onOk2: function(){ openTxModal(tx, "all"); } }
-        );
         return;
       }
       openTxModal(tx);
@@ -4829,6 +4834,7 @@ function materializeRecurring(){
       var dt = new Date(startY, startM+i, 1);
       var ty = dt.getFullYear(), tm = dt.getMonth();
       var mKey = ty+"-"+pad2(tm+1);
+      if(r.skipMonths && r.skipMonths.indexOf(mKey) !== -1) continue;
       var exists = state.transactions.some(function(t){ return t.recurringId === r.id && txMonthKey(t.date) === mKey; });
       if(exists) continue;
       var lastDay = new Date(ty, tm+1, 0).getDate();
@@ -4842,6 +4848,39 @@ function materializeRecurring(){
     }
   });
   if(changed) saveState();
+}
+
+/* 반복 고정비 수정/삭제 범위: "this"(이 달만) / "from"(이 달부터 이후 전부) / "all"(전체) */
+function recurScopeMonthLabel(mKey){ return Number(mKey.slice(5,7)) + "월"; }
+function prevMonthKey(mKey){
+  var y = Number(mKey.slice(0,4)), m = Number(mKey.slice(5,7)) - 1;
+  var d = new Date(y, m-1, 1);
+  return d.getFullYear()+"-"+pad2(d.getMonth()+1);
+}
+function setRecurringScope(scope){
+  ui.editingRecurringScope = scope;
+  var mKey = ui.editingRecurringMonth || todayIso().slice(0,7);
+  var mLabel = recurScopeMonthLabel(mKey);
+  document.querySelectorAll("#fScopeToggle button").forEach(function(b){
+    b.classList.toggle("active", b.dataset.scope === scope);
+    if(b.dataset.scope === "this") b.textContent = mLabel + "만";
+    if(b.dataset.scope === "from") b.textContent = mLabel + "부터";
+    if(b.dataset.scope === "all") b.textContent = "전체 달";
+  });
+  var hint = document.getElementById("fScopeHint");
+  if(!hint) return;
+  if(scope === "this") hint.textContent = mLabel + " 내역만 바뀌고, 다른 달은 그대로예요.";
+  else if(scope === "from") hint.textContent = mLabel + "부터 앞으로 모든 달에 적용돼요. " + recurScopeMonthLabel(prevMonthKey(mKey)) + "까지 지난 내역은 그대로 남아요. (카드·금액이 바뀌었을 때)";
+  else hint.textContent = "지난 달까지 포함해 등록된 모든 달에 적용돼요.";
+}
+// 설정 > 반복 고정비 "수정"에서 열 회차: 이번 달 → 가장 가까운 다음 달 → 가장 최근 회차
+function recurringInstanceForEdit(rid){
+  var cur = todayIso().slice(0,7);
+  var list = state.transactions.filter(function(t){ return t.recurringId === rid; })
+    .sort(function(a,b){ return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+  if(!list.length) return null;
+  var future = list.filter(function(t){ return txMonthKey(t.date) >= cur; });
+  return future.length ? future[0] : list[list.length-1];
 }
 
 /* ================= TRANSACTION MODAL ================= */
@@ -4876,9 +4915,20 @@ function refreshFixedModeHint(){
 
 function openTxModal(tx, recurringScope){
   ui.editingTxId = (tx && tx.id) ? tx.id : null;
-  ui.editingRecurringScope = recurringScope || "this";
   ui.editingRecurringId = tx ? (tx.recurringId || null) : null;
-  document.getElementById("txModalTitle").textContent = tx ? "내역 수정" : "내역 추가";
+  ui.editingRecurringMonth = (tx && tx.recurringId && tx.date) ? txMonthKey(tx.date) : null;
+  ui.editingOrigDate = (tx && tx.date) ? tx.date : null;
+  document.getElementById("txModalTitle").textContent = tx ? (tx.recurringId ? "반복 고정비 수정" : "내역 수정") : "내역 추가";
+  var scopeBox = document.getElementById("fScopeBox");
+  if(tx && tx.recurringId){
+    // 지난 달 회차를 열면 보통 그 달만 고치려는 것, 이번 달 이후면 "이 달부터"가 기본
+    var defScope = recurringScope || (ui.editingRecurringMonth < todayIso().slice(0,7) ? "this" : "from");
+    scopeBox.style.display = "block";
+    setRecurringScope(defScope);
+  } else {
+    ui.editingRecurringScope = "this";
+    scopeBox.style.display = "none";
+  }
   document.getElementById("newCatRow").classList.remove("show");
   document.getElementById("newCatInput").value = "";
 
@@ -4917,17 +4967,11 @@ function openTxModal(tx, recurringScope){
   var recField = document.getElementById("fRecurringField");
   var recNote = document.getElementById("fRecurringNote");
   document.getElementById("fRecurring").checked = false;
-  if(tx && tx.recurringId){
-    recField.style.display = "none";
-    recNote.style.display = "block";
-    recNote.textContent = (ui.editingRecurringScope === "all")
-      ? "🔁 여기서 바꾸면 등록된 다른 달의 고정비 금액·계좌·메모도 함께 바뀌어요. (날짜는 이번 항목만 적용)"
-      : "🔁 매월 반복되는 고정비예요. 저장하면 이번 항목만 바뀌어요.";
-  } else {
-    recNote.style.display = "none";
-    // recField visibility itself is governed by setTxType() above (new + expense only)
-  }
-  setTxMore(!!(tx && (tx.fixedMode === "fixed" || tx.fixedMode === "variable" || tx.settleAmount > 0 || tx.recurringId)));
+  // 반복 고정비 범위는 모달 맨 위 선택 칸에서 고른다
+  recNote.style.display = "none";
+  if(tx && tx.recurringId) recField.style.display = "none";
+  // (그 외 recField 표시는 setTxType()에서 결정: 새 지출일 때만)
+  setTxMore(!!(tx && (tx.fixedMode === "fixed" || tx.fixedMode === "variable" || tx.settleAmount > 0)));
   openOverlay("txOverlay");
 }
 
@@ -4958,23 +5002,39 @@ function saveTxFromModal(){
   if(fixedModeVal === "fixed" || fixedModeVal === "variable") data.fixedMode = fixedModeVal;
   var recChk = document.getElementById("fRecurring");
   var makeRecurring = !ui.editingTxId && type === "expense" && recChk && recChk.checked;
-  if(ui.editingRecurringScope === "all" && ui.editingRecurringId){
-    // 반복 규칙 자체를 바꾸고, 이미 만들어진 다른 달 항목들에도 함께 반영한다 (날짜는 건드리지 않음)
+  if(ui.editingRecurringId && (ui.editingRecurringScope === "all" || ui.editingRecurringScope === "from")){
+    // 반복 규칙 자체를 바꾸고(앞으로 새로 만들어질 달에 적용), 이미 만들어진 회차에도 반영한다.
+    //  - "from": 이 회차의 달부터 이후 회차만 (지난 달 기록은 그대로)
+    //  - "all" : 모든 회차
+    // 결제일(일자)을 바꿨으면 대상 회차들의 날짜도 같은 일자로 옮긴다.
     var rid = ui.editingRecurringId;
+    var fromKey = ui.editingRecurringMonth;
+    var scopeAll = ui.editingRecurringScope === "all";
     var rule = state.recurring.filter(function(x){ return x.id === rid; })[0];
+    var newDay = Number(data.date.slice(8,10)) || 1;
+    var dayChanged = !!ui.editingOrigDate && newDay !== Number(ui.editingOrigDate.slice(8,10));
     if(rule){
       rule.category = data.category; rule.amount = data.amount;
       rule.memo = data.memo; rule.account = data.account;
+      if(dayChanged) rule.day = newDay;
     }
     state.transactions.forEach(function(t){
-      if(t.recurringId === rid){
-        t.category = data.category; t.amount = data.amount;
-        t.memo = data.memo; t.account = data.account;
+      if(t.recurringId !== rid) return;
+      if(!scopeAll && fromKey && txMonthKey(t.date) < fromKey) return;
+      t.category = data.category; t.amount = data.amount;
+      t.memo = data.memo; t.account = data.account;
+      if(dayChanged && t.id !== ui.editingTxId){
+        var ty = Number(t.date.slice(0,4)), tm = Number(t.date.slice(5,7));
+        var lastDay = new Date(ty, tm, 0).getDate();
+        t.date = t.date.slice(0,8) + pad2(Math.min(newDay, lastDay));
       }
     });
     if(ui.editingTxId){
-      var selfIdx = state.transactions.findIndex(function(t){ return t.id === ui.editingTxId; });
-      if(selfIdx > -1) state.transactions[selfIdx].date = data.date;
+      var selfTx = state.transactions.find(function(t){ return t.id === ui.editingTxId; });
+      if(selfTx){
+        selfTx.date = data.date;
+        if(data.fixedMode) selfTx.fixedMode = data.fixedMode; else delete selfTx.fixedMode;
+      }
     }
   } else if(ui.editingTxId){
     var idx = state.transactions.findIndex(function(t){ return t.id===ui.editingTxId; });
@@ -5061,29 +5121,49 @@ function deleteTx(){
   if(!ui.editingTxId) return;
   var tx = state.transactions.filter(function(t){ return t.id === ui.editingTxId; })[0];
   if(tx && tx.recurringId){
+    // 삭제 범위도 모달 위쪽 "어디까지" 선택을 따른다
     var rid = tx.recurringId;
-    showConfirm(
-      "반복 내역 삭제",
-      "매월 반복되는 고정비예요. 이번 달 내역만 지울까요, 등록된 모든 달의 내역을 한 번에 지울까요?",
-      function(){
-        removeTxCascade(ui.editingTxId);
-        saveState();
-        closeOverlay("txOverlay");
-        render();
-      },
-      false,
-      {
-        okLabel: "이 달만 삭제",
-        okLabel2: "전체 삭제",
-        onOk2: function(){
-          state.recurring = state.recurring.filter(function(x){ return x.id !== rid; });
-          state.transactions = state.transactions.filter(function(t){ return t.recurringId !== rid; });
-          saveState();
-          closeOverlay("txOverlay");
-          render();
+    var scope = ui.editingRecurringScope;
+    var mKey = txMonthKey(tx.date);
+    var mLabel = recurScopeMonthLabel(mKey);
+    var rule = state.recurring.filter(function(x){ return x.id === rid; })[0];
+    var hasEarlier = state.transactions.some(function(t){ return t.recurringId === rid && txMonthKey(t.date) < mKey; });
+    if(scope === "from" && !hasEarlier) scope = "all";
+    var title, msg, okLabel, run;
+    if(scope === "this"){
+      title = mLabel + " 고정비만 삭제";
+      msg = mLabel + " 내역만 지워요. 다른 달은 그대로 매월 반복돼요.";
+      okLabel = mLabel + "만 삭제";
+      run = function(){
+        if(rule){
+          rule.skipMonths = Array.isArray(rule.skipMonths) ? rule.skipMonths : [];
+          if(rule.skipMonths.indexOf(mKey) === -1) rule.skipMonths.push(mKey);
         }
-      }
-    );
+        removeTxCascade(ui.editingTxId);
+      };
+    } else if(scope === "from"){
+      title = mLabel + "부터 고정비 중단";
+      msg = mLabel + "부터 앞으로의 내역을 지우고 더 이상 반복하지 않아요. " + recurScopeMonthLabel(prevMonthKey(mKey)) + "까지 지난 내역은 그대로 남아요.";
+      okLabel = mLabel + "부터 중단";
+      run = function(){
+        if(rule){ rule.active = false; rule.endMonth = prevMonthKey(mKey); }
+        state.transactions = state.transactions.filter(function(t){ return !(t.recurringId === rid && txMonthKey(t.date) >= mKey); });
+      };
+    } else {
+      title = "반복 고정비 전체 삭제";
+      msg = "지난 달까지 포함해 등록된 모든 달의 내역을 지우고 반복도 멈춰요.";
+      okLabel = "전체 삭제";
+      run = function(){
+        state.recurring = state.recurring.filter(function(x){ return x.id !== rid; });
+        state.transactions = state.transactions.filter(function(t){ return t.recurringId !== rid; });
+      };
+    }
+    showConfirm(title, msg, function(){
+      run();
+      saveState();
+      closeOverlay("txOverlay");
+      render();
+    }, false, { okLabel: okLabel });
     return;
   }
   showConfirm("내역 삭제", "이 내역을 삭제할까요?", function(){
@@ -5150,8 +5230,10 @@ function renderRecurringManageList(){
       var r = state.recurring.filter(function(x){ return x.id === btn.dataset.editrid; })[0];
       if(!r) return;
       closeOverlay("settingsOverlay");
-      openTxModal({ id:null, recurringId:r.id, type:"expense", category:r.category, amount:r.amount,
-                    memo:r.memo||"", account:r.account||"", date: todayIso() }, "all");
+      var inst = recurringInstanceForEdit(r.id);
+      if(inst) openTxModal(inst, "from");
+      else openTxModal({ id:null, recurringId:r.id, type:"expense", category:r.category, amount:r.amount,
+                         memo:r.memo||"", account:r.account||"", date: todayIso() }, "all");
     });
   });
   box.querySelectorAll(".delrbtn").forEach(function(btn){
@@ -5672,6 +5754,9 @@ function wireEvents(){
   });
   document.getElementById("btnCancelTx").addEventListener("click", function(){ closeOverlay("txOverlay"); });
   document.getElementById("btnDeleteTx").addEventListener("click", deleteTx);
+  document.querySelectorAll("#fScopeToggle button").forEach(function(b){
+    b.addEventListener("click", function(){ setRecurringScope(b.dataset.scope); });
+  });
 
   document.getElementById("btnSaveLoan").addEventListener("click", saveLoanFromModal);
   document.getElementById("btnCancelLoan").addEventListener("click", function(){ closeOverlay("loanOverlay"); });
