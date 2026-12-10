@@ -730,7 +730,7 @@ input::placeholder,textarea::placeholder{color:var(--text-faint);}
 .btn-ghost{background:var(--hover);color:var(--text);border:none;border-radius:var(--r-md);padding:11px 14px;font-weight:700;font-size:var(--fs-md);}
 .btn-danger{background:var(--expense-dim);color:var(--expense);}
 .modalbtns button{border-radius:var(--r-md);padding:14px;font-size:var(--fs-base);}
-.accaddrow button,.newcatrow button,.daybtn,#btnAddPrepay{background:var(--solid);color:var(--on-solid);border-color:var(--solid);}
+.accaddrow button,.newcatrow button,.daybtn,#btnAddPrepay,#btnAddRateChange{background:var(--solid);color:var(--on-solid);border-color:var(--solid);}
 .accaddrow button:disabled{background:var(--border-strong);color:var(--text-dim);}
 .settabs button.active{background:var(--solid);color:var(--on-solid);border-color:var(--solid);}
 .typetoggle button{background:var(--card);border-color:var(--border);color:var(--text-dim);border-radius:var(--r-md);transition:all .15s var(--ease);}
@@ -1302,6 +1302,17 @@ table.bprev tr.hdr td{background:var(--card-2);}
       </div>
       <div class="acchint" style="margin:6px 0 0;">중도상환한 날짜와 금액을 입력하면, 그 시점부터 남은 원금과 회차로 매월 납부액이 자동으로 다시 계산돼요. 상환기간은 그대로 유지돼요.</div>
     </div>
+    <div class="field" id="lfRateChangeField" style="display:none;">
+      <label>금리 변경 내역</label>
+      <div id="rateChangeList"></div>
+      <div class="accaddrow" style="margin-top:8px;">
+        <input type="date" id="rcNewDate" style="flex:1.3;min-width:0;">
+        <input type="number" id="rcNewRate" placeholder="연 %" inputmode="decimal" step="0.01" style="flex:1;min-width:0;">
+        <input type="number" id="rcNewMonths" placeholder="개월" inputmode="numeric" style="flex:1;min-width:0;">
+        <button type="button" id="btnAddRateChange" style="border:none;background:var(--solid);color:var(--on-solid);border-radius:8px;padding:9px 14px;font-size:13px;font-weight:700;white-space:nowrap;">추가</button>
+      </div>
+      <div class="acchint" style="margin:6px 0 0;">우대금리처럼 금리가 바뀌면 바뀐 날짜와 금리를 넣어주세요. 그 달 이자는 날짜별로 일할 계산되고, 이후 납부액도 다시 계산돼요. 기간을 넣으면 그 기간이 끝난 뒤 위의 연 이자율로 돌아가고, 비워두면 만기까지 유지돼요.</div>
+    </div>
     <div class="modalbtns">
       <button class="btn-danger" id="btnDeleteLoan" style="display:none;">삭제</button>
       <button class="btn-ghost" id="btnCancelLoan">취소</button>
@@ -1557,7 +1568,7 @@ var STORAGE_KEY = "kr_cashflow_dashboard_v2";
 /* 파일 내용이 바뀔 때마다 이 값도 같이 바꿔주세요.
    iOS 홈화면 바로가기는 캐시를 오래 들고 있어서, 이 값이 서버 파일과 다르면
    "새 버전이 있어요" 배너를 띄워 강제 새로고침을 유도합니다. */
-var APP_VERSION = "2026-12-09-01";
+var APP_VERSION = "2026-12-10-01";
 /* =========================================================
    FIREBASE 접속 주소
    여기를 비워두면 앱 안의 [설정] 화면에서 직접 입력할 수 있습니다.
@@ -1745,6 +1756,7 @@ function reconcileAndWatch(){
       pushMetaNow();
     }
     metaLoaded = true;
+    if(seedPreferentialRate20261210()) saveState();
     var needsPush = syncBillTransactions();
     if(dedupeRecurringTransactions()) needsPush = true;
     if(needsPush){ persistLocal(); scheduleSyncPush(); }
@@ -1755,6 +1767,19 @@ function reconcileAndWatch(){
     setSyncStatus("서버 연결 실패 — 주소가 맞는지, 규칙이 읽기/쓰기 허용인지 확인해주세요.");
     flashBadge("err", "⚠ 연결 실패", 5000);
   });
+}
+
+/* 2026-12-10 형 요청: 가장 큰 주담대(연 2.9%)에 우대금리 2.6%를 12/10부터 5년(60개월) 적용.
+   서버 설정을 받은 뒤 한 번만 넣는다 — rateChanges가 아예 없는(한 번도 손대지 않은) 대출에만 넣으므로,
+   나중에 대출 수정 창에서 이 내역을 지우면 다시 생기지 않는다. */
+function seedPreferentialRate20261210(){
+  var loans = (state.loans || []).filter(function(l){ return l && l.startDate && l.startDate < "2026-12-10"; });
+  if(!loans.length) return false;
+  var biggest = loans.slice().sort(function(a,b){ return (Number(b.principal)||0) - (Number(a.principal)||0); })[0];
+  if(Array.isArray(biggest.rateChanges)) return false;
+  if(Math.abs((Number(biggest.rate)||0) - 2.9) > 0.001) return false;
+  biggest.rateChanges = [{ date: "2026-12-10", rate: 2.6, months: 60 }];
+  return true;
 }
 
 function applyMeta(json){
@@ -2134,6 +2159,10 @@ function normalizeBudgets(st){
 // to the new amortization-based model (principal/startDate/termMonths/repayType).
 function migrateLoan(l){
   if(l.prepayments === undefined || !Array.isArray(l.prepayments)) l.prepayments = [];
+  if(Array.isArray(l.rateChanges)){
+    l.rateChanges = l.rateChanges.filter(function(c){ return c && typeof c.date === "string" && c.date && isFinite(Number(c.rate)); })
+      .map(function(c){ return { date: c.date, rate: Number(c.rate), months: Math.max(0, Math.round(Number(c.months)||0)) }; });
+  }
   if(l.principal !== undefined && l.startDate && l.termMonths !== undefined && l.repayType){
     if(l.graceMonths === undefined) l.graceMonths = 0;
     return l;
@@ -3816,64 +3845,115 @@ function prepaymentsByMonthIndex(loan){
   return map;
 }
 
+/* ---- 금리 변경(우대금리 등) ----
+   loan.rateChanges = [{date:"YYYY-MM-DD", rate:2.6, months:60}]
+   date부터 rate가 적용되고, months개월 뒤(같은 날짜)에 원래 금리(loan.rate)로 돌아가요. months가 0/빈 값이면 만기까지 유지.
+   이자는 하루 단위로 일할 계산: 한 회차 기간(지난 납입일 ~ 이번 납입일) 중 각 날짜에 적용되는 연이율을 평균 내서 쓴다. */
+function parseIsoDate(s){
+  var p = String(s||"").split("-");
+  return new Date(Number(p[0]), Number(p[1])-1, Number(p[2])||1);
+}
+function addMonthsClamp(base, k){
+  var y = base.getFullYear(), m = base.getMonth() + k;
+  var dim = new Date(y, m+1, 0).getDate();
+  return new Date(y, m, Math.min(base.getDate(), dim));
+}
+function loanRateChangeList(loan){
+  if(!Array.isArray(loan.rateChanges)) return [];
+  return loan.rateChanges.filter(function(c){ return c && c.date && isFinite(Number(c.rate)); })
+    .slice().sort(function(a,b){ return a.date.localeCompare(b.date); });
+}
+// 특정 날짜에 적용되는 연이율(%) — 나중에 시작한 변경이 우선
+function loanAnnualRateOn(loan, d, changes){
+  changes = changes || loanRateChangeList(loan);
+  var r = Number(loan.rate)||0;
+  for(var i=0;i<changes.length;i++){
+    var c = changes[i];
+    var s = parseIsoDate(c.date);
+    if(d < s) continue;
+    var mo = Math.round(Number(c.months)||0);
+    if(mo > 0 && d >= addMonthsClamp(s, mo)) continue;
+    r = Number(c.rate)||0;
+  }
+  return r;
+}
+// 회차별 월 이율 = 그 회차 기간(지난 납입일 ~ 이번 납입일 전날)의 날짜별 연이율 평균 / 12 (일할 계산)
+function loanPeriodRates(loan, totalN){
+  var base = (Number(loan.rate)||0)/100/12;
+  var changes = loanRateChangeList(loan);
+  var out = [];
+  if(changes.length === 0){
+    for(var i=0;i<totalN;i++) out.push(base);
+    return out;
+  }
+  var start = parseIsoDate(loan.startDate);
+  for(var j=0;j<totalN;j++){
+    var ps = addMonthsClamp(start, j), pe = addMonthsClamp(start, j+1);
+    var sum = 0, days = 0;
+    for(var d = new Date(ps); d < pe; d.setDate(d.getDate()+1)){ sum += loanAnnualRateOn(loan, d, changes); days++; }
+    out.push(days ? sum/days/100/12 : base);
+  }
+  return out;
+}
+
+// 상환 계획(남은 회차의 "계획값"): 원금균등은 매달 원금, 나머지는 매달 납부액
+function planSeries(repayType, P, rate, n){
+  return computeSegmentRows(repayType, P, rate, n).map(function(r){ return repayType === "equalP" ? r.principal : r.payment; });
+}
+// 금리가 바뀐 회차: 원리금균등/원금균등은 남은 원금·회차로 새로 계산, 체증식은 증가 모양을 그대로 두고
+// 남은 납부액 전체를 같은 비율로 조정해 새 금리에서 남은 원금이 정확히 갚아지도록 한다.
+function replanAfterRateChange(repayType, rest, bal, rate, n){
+  if(repayType !== "graduated" || rest.length !== n || n <= 0) return planSeries(repayType, bal, rate, n);
+  var pv = 0;
+  for(var j=0;j<n;j++) pv += rest[j] / Math.pow(1+rate, j+1);
+  if(pv <= 0) return planSeries(repayType, bal, rate, n);
+  var c = bal / pv;
+  return rest.map(function(p){ return p*c; });
+}
+
 // 거치기간(grace period): interest-only payments. A prepayment during grace immediately
 // reduces the balance (and therefore future interest), but principal stays 0 until grace ends.
-// After grace, the repayment phase is split into segments at each prepayment month: every
-// segment re-applies the chosen repayType's formula fresh, using the balance right after that
-// prepayment and the number of months remaining (term length is preserved, payment amount adjusts).
+// After grace, the chosen repayType's formula is (re)started fresh at the first repayment month and
+// at each prepayment month, using the balance right after it and the months remaining (term preserved).
+// 이자는 회차별 일할 평균 금리로 계산하고, 그 금리가 전 회차와 달라지면 replanAfterRateChange로 남은 계획을 다시 잡는다
+// (금리가 바뀌는 달은 일할 금리로 한 번, 다음 달 새 금리로 한 번 더 조정돼요).
 function buildAmortizationSchedule(loan){
   var totalN = Math.max(0, Math.round(Number(loan.termMonths)||0));
   var P = Number(loan.principal)||0;
-  var rate = (Number(loan.rate)||0)/100/12;
   var rows = [];
   if(totalN<=0 || P<=0) return rows;
 
   var graceN = Math.max(0, Math.min(totalN, Math.round(Number(loan.graceMonths)||0)));
   var prepayMap = prepaymentsByMonthIndex(loan);
+  var rates = loanPeriodRates(loan, totalN);
 
   var bal = P;
   for(var g=0; g<graceN; g++){
     var prepay = prepayMap[g] || 0;
     if(prepay > 0) bal = Math.max(0, bal - prepay);
-    var graceInterest = bal*rate;
-    rows.push({payment: graceInterest, principal: 0, interest: graceInterest, balance: bal, grace:true, prepaid: prepay>0 ? prepay : undefined});
+    var graceInterest = bal*rates[g];
+    rows.push({payment: graceInterest, principal: 0, interest: graceInterest, balance: bal, grace:true, prepaid: prepay>0 ? prepay : undefined, rate: rates[g]*1200});
   }
 
-  var n = totalN - graceN;
-  if(n<=0) return rows;
-
-  // Repayment phase. The very first segment must use the ORIGINAL schedule (P at full term n) -
-  // a prepayment doesn't change anything about months that already happened before it. Each
-  // prepayment then RESTARTS the formula using the balance right after it and however many
-  // months remain (so the term length is preserved but future payments shrink).
-  var remaining = n;
-  var segStart = graceN; // absolute row index where the current segment begins
-  var segP = bal;        // principal basis for the CURRENT segment's formula
-  var segN = n;          // period count basis for the CURRENT segment's formula (shrinks only on prepayment)
-  while(remaining > 0){
-    var prepayHere = prepayMap[segStart] || 0;
-    if(prepayHere > 0){
-      bal = Math.max(0, bal - prepayHere);
-      segP = bal;       // restart the formula from here: new principal basis
-      segN = remaining; // ...over however many months are left (term preserved)
+  var plan = null, pos = 0, prevRate = null;
+  for(var i=graceN; i<totalN; i++){
+    var remaining = totalN - i;
+    var prepayHere = prepayMap[i] || 0;
+    var mr = rates[i];
+    if(prepayHere > 0) bal = Math.max(0, bal - prepayHere);
+    if(plan === null || prepayHere > 0){
+      plan = planSeries(loan.repayType, bal, mr, remaining); pos = 0;
+    } else if(mr !== prevRate){
+      plan = replanAfterRateChange(loan.repayType, plan.slice(pos), bal, mr, remaining); pos = 0;
     }
-
-    // How many months until the NEXT prepayment (exclusive), within what's left of this segment.
-    var segLen = remaining;
-    for(var k=1;k<remaining;k++){
-      if(prepayMap[segStart+k]){ segLen = k; break; }
-    }
-    var fullRows = computeSegmentRows(loan.repayType, segP, rate, segN);
-    // We only consume the next `segLen` rows of this formula (the rest will be recomputed
-    // fresh if/when another prepayment arrives); track how far into this formula we are via segN-remaining.
-    var consumedSoFar = segN - remaining;
-    for(var r=0; r<segLen; r++){
-      var row = fullRows[consumedSoFar + r];
-      rows.push({payment: row.payment, principal: row.principal, interest: row.interest, balance: row.balance, prepaid: (r===0 && prepayHere>0) ? prepayHere : undefined});
-    }
-    bal = fullRows[consumedSoFar + segLen - 1].balance;
-    remaining -= segLen;
-    segStart += segLen;
+    prevRate = mr;
+    var planned = plan[pos++] || 0;
+    var principal = (i === totalN-1) ? bal
+      : (loan.repayType === "equalP" ? planned : planned - bal*mr);
+    principal = Math.min(bal, principal);
+    var interest = bal*mr;
+    bal = Math.max(0, bal - principal);
+    rows.push({payment: principal+interest, principal: principal, interest: interest, balance: bal, prepaid: prepayHere>0 ? prepayHere : undefined, rate: mr*1200});
   }
   return rows;
 }
@@ -3894,6 +3974,24 @@ function loanScheduleAt(loan, year, month){
   var schedule = buildAmortizationSchedule(loan);
   var row = schedule[idx] || {payment:0, principal:0, interest:0, balance:0};
   return {idx:idx, started:true, finished:false, payment:row.payment, principal:row.principal, interest:row.interest, balance:row.balance};
+}
+
+function fmtRate(r){ return String(Math.round((Number(r)||0)*1000)/1000); }
+function isoOf(d){ return d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate()); }
+// 오늘 적용 중인 금리 변경 (있으면 끝나는 날짜 포함)
+function loanActiveRateChange(loan, today){
+  var t = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  var hit = null;
+  loanRateChangeList(loan).forEach(function(c){
+    var s = parseIsoDate(c.date);
+    if(t < s) return;
+    var mo = Math.round(Number(c.months)||0);
+    var end = mo > 0 ? addMonthsClamp(s, mo) : null;
+    if(end && t >= end) return;
+    var last = end ? new Date(end.getFullYear(), end.getMonth(), end.getDate()-1) : null;
+    hit = { change: c, until: last ? isoOf(last).replace(/-/g,".") : "" };
+  });
+  return hit;
 }
 
 var REPAY_LABEL = {equalPI:"원리금균등", equalP:"원금균등", graduated:"체증식"};
@@ -4466,9 +4564,13 @@ function renderLoanMiniList(){
   var today = new Date();
   box.innerHTML = state.loans.map(function(l){
     var sch = loanScheduleAt(l, today.getFullYear(), today.getMonth());
+    var curRate = loanAnnualRateOn(l, new Date(today.getFullYear(), today.getMonth(), today.getDate()));
+    var rateTxt = curRate ? ' · 연'+fmtRate(curRate)+'%' : '';
+    var rc = loanActiveRateChange(l, today);
+    if(rc && rc.until) rateTxt += ' (~'+rc.until+')';
     return '<div class="loan-mini" data-id="'+l.id+'">'+
       '<div><div class="lm-name">'+escapeHtml(l.name)+'</div>'+
-      '<div class="lm-meta">'+won(l.principal)+' · '+(REPAY_LABEL[l.repayType]||l.repayType)+(l.rate?' · 연'+l.rate+'%':'')+'</div></div>'+
+      '<div class="lm-meta">'+won(l.principal)+' · '+(REPAY_LABEL[l.repayType]||l.repayType)+rateTxt+'</div></div>'+
       '<div class="lm-val">잔액 '+won(sch.balance)+'</div>'+
     '</div>';
   }).join("");
@@ -4709,6 +4811,11 @@ function openLoanModal(loan){
   document.getElementById("prepayNewDate").value = todayIso();
   document.getElementById("prepayNewAmount").value = "";
   renderPrepayList();
+  document.getElementById("lfRateChangeField").style.display = loan ? "block" : "none";
+  document.getElementById("rcNewDate").value = todayIso();
+  document.getElementById("rcNewRate").value = "";
+  document.getElementById("rcNewMonths").value = "";
+  renderRateChangeList();
   openOverlay("loanOverlay");
 }
 
@@ -4756,6 +4863,60 @@ function addPrepayToCurrentLoan(){
   render(); // refresh mini list / plan table behind the modal too
 }
 
+function renderRateChangeList(){
+  var box = document.getElementById("rateChangeList");
+  var loan = ui.editingLoanId ? state.loans.filter(function(l){ return l.id===ui.editingLoanId; })[0] : null;
+  if(!loan){ box.innerHTML = ""; return; }
+  var list = loanRateChangeList(loan);
+  if(list.length === 0){
+    box.innerHTML = '<div class="empty-state" style="padding:8px 2px;">금리 변경 내역이 없어요.</div>';
+    return;
+  }
+  box.innerHTML = list.map(function(c){
+    var mo = Math.round(Number(c.months)||0);
+    var span;
+    if(mo > 0){
+      var end = addMonthsClamp(parseIsoDate(c.date), mo);
+      end.setDate(end.getDate()-1);
+      span = c.date + ' ~ ' + isoOf(end) + ' (' + (mo % 12 === 0 ? (mo/12)+'년' : mo+'개월') + ')';
+    } else {
+      span = c.date + ' ~ 만기';
+    }
+    return '<div class="prepay-row"><span class="pr-date">'+escapeHtml(span)+'</span>'+
+      '<span class="pr-amt">연 '+fmtRate(c.rate)+'%</span>'+
+      '<button type="button" class="pr-del" data-rc-date="'+escapeHtml(c.date)+'" data-rc-rate="'+Number(c.rate)+'">×</button></div>';
+  }).join("");
+  box.querySelectorAll(".pr-del").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var loan2 = state.loans.filter(function(l){ return l.id===ui.editingLoanId; })[0];
+      if(!loan2 || !Array.isArray(loan2.rateChanges)) return;
+      var idx = loan2.rateChanges.findIndex(function(c){ return c.date===btn.dataset.rcDate && Number(c.rate)===Number(btn.dataset.rcRate); });
+      if(idx>-1) loan2.rateChanges.splice(idx,1);
+      saveState();
+      renderRateChangeList();
+      render();
+    });
+  });
+}
+
+function addRateChangeToCurrentLoan(){
+  if(!ui.editingLoanId) return;
+  var loan = state.loans.filter(function(l){ return l.id===ui.editingLoanId; })[0];
+  if(!loan) return;
+  var date = document.getElementById("rcNewDate").value;
+  var rateStr = document.getElementById("rcNewRate").value;
+  var months = Math.max(0, Math.round(Number(document.getElementById("rcNewMonths").value)||0));
+  if(!date){ showConfirm("입력 필요", "금리가 바뀐 날짜를 입력해주세요.", null, true); return; }
+  if(rateStr === "" || !(Number(rateStr) >= 0)){ showConfirm("입력 필요", "바뀐 연 이자율(%)을 입력해주세요.", null, true); return; }
+  if(!Array.isArray(loan.rateChanges)) loan.rateChanges = [];
+  loan.rateChanges.push({date: date, rate: Number(rateStr), months: months});
+  saveState();
+  document.getElementById("rcNewRate").value = "";
+  document.getElementById("rcNewMonths").value = "";
+  renderRateChangeList();
+  render();
+}
+
 function saveLoanFromModal(){
   var name = document.getElementById("lfName").value.trim();
   var principal = Number(document.getElementById("lfPrincipal").value);
@@ -4785,6 +4946,7 @@ function saveLoanFromModal(){
   } else {
     data.id = uid();
     data.prepayments = [];
+    data.rateChanges = [];
     state.loans.push(data);
   }
   saveState();
@@ -5773,6 +5935,7 @@ function wireEvents(){
   wireBabyView();
   document.getElementById("btnAddPlanItem").addEventListener("click", function(){ openPlanItemModal(null); });
   document.getElementById("btnAddPrepay").addEventListener("click", addPrepayToCurrentLoan);
+  document.getElementById("btnAddRateChange").addEventListener("click", addRateChangeToCurrentLoan);
 
   document.querySelectorAll("#planItemTypeToggle button").forEach(function(b){
     b.addEventListener("click", function(){ if(!b.disabled) setPlanItemMode(b.dataset.mode); });
