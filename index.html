@@ -720,6 +720,7 @@ body{font-family:var(--font);font-size:var(--fs-base);letter-spacing:-0.01em;lin
 .catsvg .slice,.catsvg .lbl{cursor:pointer;transition:opacity .15s;}
 .catsvg .n{font-size:11.5px;font-weight:800;}
 .catsvg .a{font-size:11.5px;font-weight:600;fill:var(--text);}
+.catsvg .etc{font-size:11.5px;font-weight:800;fill:var(--text-dim);}
 .catsvg .cap{font-size:11.5px;font-weight:600;fill:var(--text-dim);}
 .catsvg .sum{font-size:19px;font-weight:800;fill:var(--text);}
 .catsvg.haspick .slice:not(.picked),.catsvg.haspick .lbl:not(.picked){opacity:.35;}
@@ -3370,6 +3371,7 @@ function renderCategoryTab(){
 
   renderCategoryChart(all.filter(function(t){ return state.chartExcludeCategories.indexOf(t.category) === -1; }), isInc, all);
 
+  document.getElementById("categoryList").style.minHeight = "";
   renderCategoryList(all, f, isInc);
 }
 
@@ -3398,14 +3400,15 @@ function pickCategory(name){
   document.getElementById("categoryCatFilter").value = f.cat;
   var all = transactionsInPeriod().filter(function(t){ return t.type === (isInc ? "income" : "expense"); });
   if(!isInc && ui.catHideFixed) all = all.filter(function(t){ return !isFixedTx(t) && !isSaving(t); });
+  var y = window.pageYOffset;
+  var box = document.getElementById("categoryList");
+  box.style.minHeight = "";
   renderCategoryList(all, f, isInc);
   markPickedCategory(f.cat);
-  if(!f.cat) return;
-  var card = document.getElementById("categoryList").closest(".cardbox");
-  if(card.getBoundingClientRect().top > window.innerHeight * 0.6){
-    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    card.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-  }
+  // 목록이 짧아지면 페이지가 줄어 화면이 끌려 올라가므로, 모자란 높이만큼 채워서 보던 위치를 지킨다
+  var short = y - (document.documentElement.scrollHeight - window.innerHeight);
+  if(short > 0) box.style.minHeight = (box.offsetHeight + short) + "px";
+  window.scrollTo(0, y);
 }
 
 function markPickedCategory(name){
@@ -3464,6 +3467,19 @@ function drawCategoryDonut(){
 
   // 큰 항목부터 자리를 잡고, 다른 라벨과 겹치거나 카드 밖으로 나가면 아래 줄로 내린다
   var placed = [], minY = cy - R, maxY = cy + R;
+  // 작은 조각은 12시 직전에 모여 있으므로, 12시 바로 오른쪽 위에 합계 라벨을 두고 자리를 먼저 잡는다
+  var etc = null;
+  if(small.length){
+    etc = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    etc.setAttribute("class", "etc");
+    etc.setAttribute("x", cx + 4);
+    etc.setAttribute("y", cy - R - 9);
+    etc.textContent = "기타 항목 00%";
+    svg.appendChild(etc);
+    var eb = etc.getBBox();
+    placed.push(eb);
+    minY = Math.min(minY, eb.y);
+  }
   svg.querySelectorAll(".lbl").forEach(function(g){
     var raw = g.getBBox(), bb = null;
     // 살짝 겹치면 위·아래로 조금 비켜 보고, 그래도 안 되면 아래 줄로
@@ -3481,6 +3497,15 @@ function drawCategoryDonut(){
     placed.push(bb);
     minY = Math.min(minY, bb.y); maxY = Math.max(maxY, bb.y + bb.height);
   });
+  if(etc){
+    var etcSum = small.reduce(function(t,i){ return t + catDonutEntries[i].amt; }, 0);
+    etc.textContent = "기타 항목 " + Math.round(etcSum/total*100) + "%";
+  } else if(small.length){
+    // 겹쳐서 내려간 항목만 있는 경우
+    var moved = small.reduce(function(t,i){ return t + catDonutEntries[i].amt; }, 0);
+    svg.insertAdjacentHTML("beforeend", '<text class="etc" x="'+(cx+4)+'" y="'+(cy-R-9)+'">기타 항목 '+Math.round(moved/total*100)+'%</text>');
+    minY = Math.min(minY, cy - R - 22);
+  }
   // 위아래 빈 여백 제거
   var h = Math.ceil(maxY - minY) + 8;
   svg.setAttribute("viewBox", "0 "+Math.floor(minY - 4)+" "+W+" "+h);
