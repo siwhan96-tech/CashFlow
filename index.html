@@ -876,6 +876,40 @@ table.bprev tr.hdr td{background:var(--card-2);}
 .txmore.open{display:block;animation:panelIn .22s var(--ease);}
 /* 카테고리 두 글자 아이콘 */
 .txrow .txcat{font-size:12.5px;letter-spacing:-0.04em;white-space:nowrap;}
+/* ===== 살림 (살 것·할 일 / 기한 관리) ===== */
+.navgroup{font-size:11px;font-weight:800;color:var(--text-dim);padding:12px 12px 4px;}
+.navgroup.sep{border-top:1px solid var(--border);margin-top:10px;}
+.navitem{position:relative;}
+.navbadge{margin-left:auto;background:var(--expense);color:#fff;border-radius:999px;font-size:10px;font-weight:800;line-height:16px;min-width:16px;padding:0 4px;text-align:center;font-style:normal;}
+.bottomnav .navbadge{position:absolute;top:2px;left:calc(50% + 6px);margin:0;}
+.salimseg{display:none;}
+@media (max-width:759px){ .salimseg{display:flex;gap:4px;background:var(--card-2);border-radius:12px;padding:4px;margin-bottom:12px;} }
+.salimseg button{flex:1;min-height:40px;border:0;border-radius:9px;background:transparent;color:var(--text-dim);font-weight:700;font-size:13px;cursor:pointer;}
+.salimseg button.active{background:var(--card);color:var(--primary);}
+.shoprow .shopmove{border:1px solid var(--border);background:none;color:var(--text-dim);border-radius:8px;min-height:36px;padding:0 9px;font-size:11.5px;font-weight:700;white-space:nowrap;cursor:pointer;}
+.stockgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start;}
+@media (min-width:980px){ .stockgrid{grid-template-columns:repeat(2,minmax(0,1fr));} }
+.stockbox.big{min-height:240px;}
+.stockhead{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+.stockhead h3{margin:0;flex:1;font-size:14px;font-weight:800;}
+.stockbox.big .stockhead h3{font-size:17px;}
+.stockhead h3 small{font-size:12px;color:var(--text-dim);font-weight:600;margin-left:6px;}
+.stockhead button,.stockact{border:0;border-radius:9px;background:var(--primary-dim);color:var(--primary);font-weight:700;font-size:12px;min-height:40px;padding:0 11px;white-space:nowrap;cursor:pointer;}
+.stockrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--border);min-height:58px;}
+.stockd{flex:none;width:52px;text-align:center;border-radius:8px;padding:4px 0;font-size:11.5px;font-weight:800;background:var(--card-2);color:var(--text-dim);}
+.stockrow.over .stockd{background:var(--expense);color:#fff;}
+.stockrow.soon .stockd{background:color-mix(in srgb,#f08c00 20%,transparent);color:var(--text);}
+.stockname{flex:1;min-width:0;text-align:left;border:0;background:none;color:var(--text);padding:4px 0;cursor:pointer;}
+.stockname b{display:block;font-size:14px;word-break:break-all;}
+.stockname span{display:block;font-size:11px;color:var(--text-dim);}
+.stockcart{flex:none;width:40px;height:40px;border:0;border-radius:9px;background:var(--card-2);cursor:pointer;}
+.stockempty{font-size:12.5px;color:var(--text-dim);padding:14px 2px;border-top:1px solid var(--border);}
+.stockgroup{font-size:11.5px;font-weight:800;color:var(--text-dim);margin-top:10px;padding-bottom:4px;}
+.stockquick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+.stockquick button{border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:999px;min-height:36px;padding:0 12px;font-size:12px;font-weight:700;cursor:pointer;}
+#stockPlace button.active,#stockMode button.active{background:var(--primary-dim);color:var(--primary);border-color:var(--primary);}
+#stockPlace button,#stockMode button{flex:1;min-width:0;min-height:40px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--text-dim);font-size:12px;font-weight:700;cursor:pointer;}
+#homeStockAlert{width:100%;text-align:left;margin-bottom:18px;cursor:pointer;color:var(--text);font-size:13px;font-weight:700;}
 </style>
 </head>
 <body>
@@ -909,6 +943,7 @@ table.bprev tr.hdr td{background:var(--card-2);}
 
       <div class="tabpanel" id="panel-home" data-tab="home">
         <div class="grid4" id="homeSummary"></div>
+        <button class="cardbox" id="homeStockAlert" style="display:none;"></button>
         <div id="homeMissingAcc"></div>
         <div class="cardbox" id="homeGoalBox" style="margin-bottom:18px;padding:14px 16px;display:none;">
           <div class="cardtitle" style="font-size:12.5px;margin-bottom:9px;">이번달 카드 실적</div>
@@ -1020,15 +1055,23 @@ table.bprev tr.hdr td{background:var(--card-2);}
         <div id="caldiaryDay"></div>
       </div>
 
+      <div class="tabpanel" id="panel-stock" data-tab="stock">
+        <div class="salimseg"><button data-salim="shop">살 것 · 할 일</button><button data-salim="stock" class="active">기한 관리</button></div>
+        <div class="stockgrid" id="stockGrid"></div>
+        <div class="babybar" id="stockUndo"><span id="stockUndoText"></span><button id="stockUndoBtn">되돌리기</button></div>
+      </div>
+
       <div class="tabpanel" id="panel-shop" data-tab="shop">
+        <div class="salimseg"><button data-salim="shop" class="active">살 것 · 할 일</button><button data-salim="stock">기한 관리</button></div>
         <div class="typetoggle" id="shopViewToggle">
-          <button data-view="list" class="active">🛒 쇼핑리스트</button>
+          <button data-view="buy">🛒 살 것</button>
+          <button data-view="todo" class="active">✅ 할 일</button>
           <button data-view="baby">👶 호빵 용품</button>
         </div>
 
         <div id="shopListView">
           <div class="cardbox" style="margin-bottom:14px;">
-            <div class="cardtitle">사야할 것 <span id="shopCount" style="font-weight:600;color:var(--text-dim);font-size:12px;"></span></div>
+            <div class="cardtitle"><span id="shopTitle">할 일</span> <span id="shopCount" style="font-weight:600;color:var(--text-dim);font-size:12px;"></span></div>
             <div class="shopaddrow">
               <input type="text" id="shopInput" placeholder="사야할 것 입력 (예: 건전지, 수세미)" maxlength="60" autocomplete="off">
               <button class="btn-ghost" id="shopAddBtn">추가</button>
@@ -1036,9 +1079,9 @@ table.bprev tr.hdr td{background:var(--card-2);}
             <div id="shopTodoList"></div>
           </div>
           <div class="cardbox" id="shopDoneBox" style="display:none;">
-            <div class="cardtitle">구매 완료 <span id="shopDoneCount" style="font-weight:600;color:var(--text-dim);font-size:12px;"></span></div>
+            <div class="cardtitle"><span id="shopDoneTitle">완료</span> <span id="shopDoneCount" style="font-weight:600;color:var(--text-dim);font-size:12px;"></span></div>
             <div id="shopDoneList"></div>
-            <button class="btn-ghost" id="shopClearDone" style="width:100%;margin-top:10px;">구매 완료 항목 비우기</button>
+            <button class="btn-ghost" id="shopClearDone" style="width:100%;margin-top:10px;">완료 항목 비우기</button>
           </div>
         </div>
 
@@ -1079,6 +1122,33 @@ table.bprev tr.hdr td{background:var(--card-2);}
 
   <button class="fab" id="btnAdd">+</button>
   <nav class="bottomnav" id="bottomNavList"></nav>
+</div>
+
+<!-- 기한 관리 modal -->
+<div class="overlay" id="stockOverlay">
+  <div class="modal">
+    <h3 id="stockModalTitle">항목 추가</h3>
+    <div class="typetoggle" id="stockPlace">
+      <button data-place="fridge">메인 냉장고</button><button data-place="pantry">실온보관함</button><button data-place="kimchi">김치냉장고</button><button data-place="etc">기타 관리</button>
+    </div>
+    <div class="field"><label for="stName">품명</label><input type="text" id="stName" maxlength="60" autocomplete="off"></div>
+    <div id="stEtcWrap">
+      <div class="field"><label for="stGroup">분류</label><input type="text" id="stGroup" maxlength="20" list="stGroupList" placeholder="예: 차량, 집 관리" autocomplete="off"><datalist id="stGroupList"></datalist></div>
+      <div class="typetoggle" id="stockMode"><button data-mode="cycle">주기 반복</button><button data-mode="date">한 번 (날짜)</button></div>
+    </div>
+    <div id="stCycleWrap">
+      <div class="field"><label for="stEvery">주기</label><div style="display:flex;gap:8px;"><input type="number" id="stEvery" min="1" inputmode="numeric"><select id="stUnit"><option value="m">개월</option><option value="d">일</option></select></div></div>
+      <div class="field"><label for="stLast">마지막으로 한 날</label><input type="date" id="stLast"></div>
+    </div>
+    <div class="field" id="stDueWrap"><label for="stDue" id="stDueLabel">유통기한</label><input type="date" id="stDue">
+      <div class="stockquick" id="stQuick"><button data-d="3">+3일</button><button data-d="7">+1주</button><button data-m="1">+1개월</button><button data-m="6">+6개월</button></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:6px;">
+      <button class="btn-ghost" id="stDelete" style="flex:none;">삭제</button>
+      <button class="btn-ghost" id="stCancel" style="flex:1;">취소</button>
+      <button class="btn-ghost" id="stSave" style="flex:1;background:var(--solid);color:var(--on-solid);">저장</button>
+    </div>
+  </div>
 </div>
 
 <!-- 호빵 용품 modal -->
@@ -1568,7 +1638,7 @@ var STORAGE_KEY = "kr_cashflow_dashboard_v2";
 /* 파일 내용이 바뀔 때마다 이 값도 같이 바꿔주세요.
    iOS 홈화면 바로가기는 캐시를 오래 들고 있어서, 이 값이 서버 파일과 다르면
    "새 버전이 있어요" 배너를 띄워 강제 새로고침을 유도합니다. */
-var APP_VERSION = "2026-12-10-01";
+var APP_VERSION = "2026-12-14-01";
 /* =========================================================
    FIREBASE 접속 주소
    여기를 비워두면 앱 안의 [설정] 화면에서 직접 입력할 수 있습니다.
@@ -1594,6 +1664,7 @@ var lastSyncedTx = {};      // { txId: JSON 문자열 } — 서버와 마지막�
 var lastSyncedEv = {};      // { eventId: JSON 문자열 }
 var lastSyncedShop = {};    // { shopItemId: JSON 문자열 }
 var lastSyncedBaby = {};    // { babyItemId: JSON 문자열 }
+var lastSyncedStock = {};   // { stockItemId: JSON 문자열 }
 var lastMetaJson = "";
 var metaLoaded = false;
 
@@ -1635,10 +1706,11 @@ function loadSnapshot(){
     lastSyncedEv = o.ev || {};
     lastSyncedShop = o.shop || {};
     lastSyncedBaby = o.baby || {};
-  }catch(e){ lastSyncedTx = {}; lastSyncedEv = {}; lastSyncedShop = {}; lastSyncedBaby = {}; }
+    lastSyncedStock = o.stock || {};
+  }catch(e){ lastSyncedTx = {}; lastSyncedEv = {}; lastSyncedShop = {}; lastSyncedBaby = {}; lastSyncedStock = {}; }
 }
 function saveSnapshot(){
-  try{ localStorage.setItem(SNAPSHOT_KEY, JSON.stringify({ tx: lastSyncedTx, ev: lastSyncedEv, shop: lastSyncedShop, baby: lastSyncedBaby })); }catch(e){}
+  try{ localStorage.setItem(SNAPSHOT_KEY, JSON.stringify({ tx: lastSyncedTx, ev: lastSyncedEv, shop: lastSyncedShop, baby: lastSyncedBaby, stock: lastSyncedStock })); }catch(e){}
 }
 
 function setSyncBadge(status, text){
@@ -1734,14 +1806,16 @@ function reconcileAndWatch(){
   var evRef = fbDb.ref(DB_ROOT + "/events");
   var shopRef = fbDb.ref(DB_ROOT + "/shopItems");
   var babyRef = fbDb.ref(DB_ROOT + "/babyItems");
+  var stockRef = fbDb.ref(DB_ROOT + "/stockItems");
   var metaRef = fbDb.ref(DB_ROOT + "/meta");
   setSyncBadge("syncing", "동기화 중…");
 
-  Promise.all([txRef.once("value"), evRef.once("value"), shopRef.once("value"), babyRef.once("value")]).then(function(res){
+  Promise.all([txRef.once("value"), evRef.once("value"), shopRef.once("value"), babyRef.once("value"), stockRef.once("value")]).then(function(res){
     reconcileList(res[0].val() || {}, "transactions", lastSyncedTx, txRef);
     reconcileList(res[1].val() || {}, "events", lastSyncedEv, evRef);
     reconcileList(res[2].val() || {}, "shopItems", lastSyncedShop, shopRef);
     reconcileList(res[3].val() || {}, "babyItems", lastSyncedBaby, babyRef);
+    reconcileList(res[4].val() || {}, "stockItems", lastSyncedStock, stockRef);
     saveSnapshot();
     persistLocal();
     return metaRef.once("value");
@@ -1760,7 +1834,7 @@ function reconcileAndWatch(){
     var needsPush = syncBillTransactions();
     if(dedupeRecurringTransactions()) needsPush = true;
     if(needsPush){ persistLocal(); scheduleSyncPush(); }
-    startRealtime(txRef, evRef, metaRef, shopRef, babyRef);
+    startRealtime(txRef, evRef, metaRef, shopRef, babyRef, stockRef);
     render();
     flashBadge("ok", "✓ 동기화됨");
   }).catch(function(e){
@@ -1790,7 +1864,7 @@ function applyMeta(json){
     if(!("budgets" in m) && state && state.budgets) m.budgets = state.budgets;
     /* 마찬가지로 옛 버전 기기가 올린 설정에는 ownerColors가 없음 → 이 기기의 색 설정 유지 */
     if(!("ownerColors" in m) && state && state.ownerColors) m.ownerColors = state.ownerColors;
-    var merged = Object.assign({}, m, { transactions: state.transactions, events: state.events, shopItems: state.shopItems, babyItems: state.babyItems, _savedAt: state._savedAt });
+    var merged = Object.assign({}, m, { transactions: state.transactions, events: state.events, shopItems: state.shopItems, babyItems: state.babyItems, stockItems: state.stockItems, _savedAt: state._savedAt });
     state = loadStateFromObj(merged);
     lastMetaJson = json;
     persistLocal();
@@ -1824,7 +1898,8 @@ function watchList(ref, key, snapMap){
   });
 }
 
-function startRealtime(txRef, evRef, metaRef, shopRef, babyRef){
+function startRealtime(txRef, evRef, metaRef, shopRef, babyRef, stockRef){
+  watchList(stockRef, "stockItems", lastSyncedStock);
   watchList(txRef, "transactions", lastSyncedTx);
   watchList(evRef, "events", lastSyncedEv);
   watchList(shopRef, "shopItems", lastSyncedShop);
@@ -1883,7 +1958,9 @@ function pushChanges(){
   var jbb = pushList(fbDb.ref(DB_ROOT + "/babyItems"), "babyItems", lastSyncedBaby);
   if(jsh) jobs.push(jsh);
   if(jbb) jobs.push(jbb);
-  if(jt || je || jsh || jbb) saveSnapshot();
+  var jst = pushList(fbDb.ref(DB_ROOT + "/stockItems"), "stockItems", lastSyncedStock);
+  if(jst) jobs.push(jst);
+  if(jt || je || jsh || jbb || jst) saveSnapshot();
 
   var metaJson = JSON.stringify(metaObject());
   if(metaLoaded && metaJson !== lastMetaJson){
@@ -1917,21 +1994,25 @@ function forcePullAll(){
     fbDb.ref(DB_ROOT + "/events").once("value"),
     fbDb.ref(DB_ROOT + "/meta").once("value"),
     fbDb.ref(DB_ROOT + "/shopItems").once("value"),
-    fbDb.ref(DB_ROOT + "/babyItems").once("value")
+    fbDb.ref(DB_ROOT + "/babyItems").once("value"),
+    fbDb.ref(DB_ROOT + "/stockItems").once("value")
   ]).then(function(res){
     var remoteTx = res[0].val() || {};
     var remoteEv = res[1].val() || {};
     var metaVal = res[2].val();
     var remoteShop = res[3].val() || {};
     var remoteBaby = res[4].val() || {};
+    var remoteStock = res[5].val() || {};
     var base = (metaVal && metaVal.json) ? JSON.parse(metaVal.json) : metaObject();
     base.transactions = Object.keys(remoteTx).map(function(k){ return remoteTx[k]; });
     base.events = Object.keys(remoteEv).map(function(k){ return remoteEv[k]; });
     base.shopItems = Object.keys(remoteShop).map(function(k){ return remoteShop[k]; });
     base.babyItems = Object.keys(remoteBaby).map(function(k){ return remoteBaby[k]; });
+    base.stockItems = Object.keys(remoteStock).map(function(k){ return remoteStock[k]; });
     base._savedAt = (metaVal && metaVal.savedAt) || new Date().toISOString();
     state = loadStateFromObj(base);
-    lastSyncedTx = {}; lastSyncedEv = {}; lastSyncedShop = {}; lastSyncedBaby = {};
+    lastSyncedTx = {}; lastSyncedEv = {}; lastSyncedShop = {}; lastSyncedBaby = {}; lastSyncedStock = {};
+    Object.keys(remoteStock).forEach(function(k){ lastSyncedStock[k] = JSON.stringify(remoteStock[k]); });
     Object.keys(remoteTx).forEach(function(k){ lastSyncedTx[k] = JSON.stringify(remoteTx[k]); });
     Object.keys(remoteEv).forEach(function(k){ lastSyncedEv[k] = JSON.stringify(remoteEv[k]); });
     Object.keys(remoteShop).forEach(function(k){ lastSyncedShop[k] = JSON.stringify(remoteShop[k]); });
@@ -1953,7 +2034,8 @@ function forcePushAll(){
   if(!fbReady){ setSyncStatus("Firebase에 연결되지 않았어요."); return; }
   setSyncStatus("서버에 올리는 중…");
   setSyncBadge("syncing", "저장 중…");
-  var map = {}, emap = {}, smap = {}, bmap = {};
+  var map = {}, emap = {}, smap = {}, bmap = {}, kmap = {};
+  (state.stockItems || []).forEach(function(x){ kmap[x.id] = fbClean(x); });
   (state.transactions || []).forEach(function(t){ map[t.id] = fbClean(t); });
   (state.events || []).forEach(function(e){ emap[e.id] = fbClean(e); });
   (state.shopItems || []).forEach(function(x){ smap[x.id] = fbClean(x); });
@@ -1964,9 +2046,11 @@ function forcePushAll(){
     fbDb.ref(DB_ROOT + "/events").set(emap),
     fbDb.ref(DB_ROOT + "/shopItems").set(smap),
     fbDb.ref(DB_ROOT + "/babyItems").set(bmap),
+    fbDb.ref(DB_ROOT + "/stockItems").set(kmap),
     fbDb.ref(DB_ROOT + "/meta").set({ json: metaJson, savedAt: new Date().toISOString(), by: DEVICE_ID })
   ]).then(function(){
-    lastSyncedTx = {}; lastSyncedEv = {}; lastSyncedShop = {}; lastSyncedBaby = {};
+    lastSyncedTx = {}; lastSyncedEv = {}; lastSyncedShop = {}; lastSyncedBaby = {}; lastSyncedStock = {};
+    Object.keys(kmap).forEach(function(k){ lastSyncedStock[k] = JSON.stringify(kmap[k]); });
     Object.keys(map).forEach(function(k){ lastSyncedTx[k] = JSON.stringify(map[k]); });
     Object.keys(emap).forEach(function(k){ lastSyncedEv[k] = JSON.stringify(emap[k]); });
     Object.keys(smap).forEach(function(k){ lastSyncedShop[k] = JSON.stringify(smap[k]); });
@@ -2091,7 +2175,8 @@ var TABS = [
   {id:"card", label:"카드별 지출", s:"카드", ic:"💳"},
   {id:"schedule", label:"일정", s:"일정", ic:"🗓️"},
   {id:"caldiary", label:"가계부 달력", s:"달력", ic:"📅"},
-  {id:"shop", label:"사야할 것", s:"사야할것", ic:"🛒"}
+  {id:"shop", label:"살 것 · 할 일", s:"살림", ic:"✅"},
+  {id:"stock", label:"기한 관리", s:"기한", ic:"⏳"}
 ];
 
 var state = null;
@@ -2128,6 +2213,7 @@ function defaultState(){
     events: [],
     shopItems: [],
     babyItems: [],
+    stockItems: [],
     categoryColors: {},
     ownerColors: {},
     chartExcludeCategories: [],
@@ -2229,6 +2315,7 @@ function loadState(){
     });
     parsed.shopItems = Array.isArray(parsed.shopItems) ? parsed.shopItems.filter(function(x){ return x && x.id; }) : [];
     parsed.babyItems = Array.isArray(parsed.babyItems) ? parsed.babyItems.filter(function(x){ return x && x.id; }) : [];
+    parsed.stockItems = Array.isArray(parsed.stockItems) ? parsed.stockItems.filter(function(x){ return x && x.id; }) : [];
     parsed.loans.forEach(migrateLoan);
     parsed.transactions.forEach(function(t){ if(typeof t.account !== "string") t.account = ""; });
     return normalizeBudgets(ensureCategoryColors(ensureSavingCategory(parsed)));
@@ -2458,24 +2545,34 @@ function buildNav(){
   navlist.innerHTML = "";
   bottomNav.innerHTML = "";
   TABS.forEach(function(t){
+    if(t.id === "home" || t.id === "shop"){
+      var g = document.createElement("div");
+      g.className = "navgroup" + (t.id === "shop" ? " sep" : "");
+      g.textContent = t.id === "shop" ? "살림" : "가계";
+      navlist.appendChild(g);
+    }
     var b1 = document.createElement("button");
     b1.className = "navitem"; b1.dataset.tab = t.id;
     b1.innerHTML = '<span class="ic">'+t.ic+'</span><span>'+t.label+'</span>';
     b1.addEventListener("click", function(){ switchTab(t.id); });
     navlist.appendChild(b1);
+    if(t.id === "stock") return;   // 모바일 하단바는 '살림' 한 칸으로 합침
 
     var b2 = document.createElement("button");
     b2.className = "navitem"; b2.dataset.tab = t.id;
-    b2.innerHTML = '<span class="ic">'+t.ic+'</span><span>'+(t.s || t.label)+'</span>';
-    b2.addEventListener("click", function(){ switchTab(t.id); });
+    b2.innerHTML = '<span class="ic">'+(t.id === "shop" ? "🧺" : t.ic)+'</span><span>'+(t.s || t.label)+'</span>';
+    b2.addEventListener("click", function(){ switchTab(t.id === "shop" ? (ui.salimTab || "shop") : t.id); });
     bottomNav.appendChild(b2);
   });
 }
 
 function switchTab(tabId){
   ui.activeTab = tabId;
+  var isSalim = (tabId === "shop" || tabId === "stock");
+  if(isSalim) ui.salimTab = tabId;
   document.querySelectorAll(".navitem[data-tab]").forEach(function(b){
-    b.classList.toggle("active", b.dataset.tab === tabId);
+    var inBottom = b.parentNode.id === "bottomNavList";
+    b.classList.toggle("active", b.dataset.tab === tabId || (inBottom && b.dataset.tab === "shop" && isSalim));
   });
   document.querySelectorAll(".tabpanel").forEach(function(p){
     p.classList.toggle("active", p.dataset.tab === tabId);
@@ -2483,8 +2580,8 @@ function switchTab(tabId){
   var tab = TABS.filter(function(t){ return t.id === tabId; })[0];
   document.getElementById("tabTitle").textContent = tab ? tab.label : "";
   var monthNav = document.getElementById("monthNav");
-  monthNav.style.display = (tabId === "shop") ? "none" : "flex";
-  document.getElementById("btnAdd").style.display = (tabId === "shop") ? "none" : "";
+  monthNav.style.display = isSalim ? "none" : "flex";
+  document.getElementById("btnAdd").style.display = isSalim ? "none" : "";
   var isCal = (tabId === "schedule" || tabId === "caldiary");
   document.getElementById("toggleAll").style.display = isCal ? "none" : "";
   document.getElementById("btnCardMenu").style.display = (tabId === "card" || tabId === "category") ? "flex" : "none";
@@ -2505,6 +2602,8 @@ function render(){
   else if(ui.activeTab === "schedule") renderScheduleTab();
   else if(ui.activeTab === "caldiary") renderCalDiaryTab();
   else if(ui.activeTab === "shop") renderShopTab();
+  else if(ui.activeTab === "stock") renderStockTab();
+  updateStockAlerts();
 }
 
 function renderMonthNav(){
@@ -4042,31 +4141,40 @@ function fmtPlanNum(n){
 
 /* ---- Main render: mini loan list + plan table ---- */
 /* ================= 사야할 것 탭 (부부 공유 · 항목 단위로 동기화) ================= */
+/* kind가 없는 예전 항목은 '할 일'로 본다 */
+function shopKind(x){ return x.kind === "buy" ? "buy" : "todo"; }
+function shopView(){ return ui.shopView === "baby" || ui.shopView === "buy" ? ui.shopView : "todo"; }
+
 function shopRowHtml(x){
   return '<div class="shoprow'+(x.done?' done':'')+'" data-id="'+x.id+'">'+
     '<input type="checkbox" class="shopchk" '+(x.done?'checked':'')+'>'+
     '<span class="shoptext">'+escapeHtml(x.text)+'</span>'+
+    (x.done ? '' : '<button class="shopmove">→ '+(shopKind(x)==="buy"?"할 일":"살 것")+'</button>')+
     '<button class="shopdel" title="삭제">×</button></div>';
 }
 
 function renderShopTab(){
-  var v = ui.shopView === "baby" ? "baby" : "list";
+  var v = shopView();
   document.querySelectorAll("#shopViewToggle button").forEach(function(b){
     b.classList.toggle("active", b.dataset.view === v);
   });
-  document.getElementById("shopListView").style.display = (v === "list") ? "" : "none";
+  document.getElementById("shopListView").style.display = (v === "baby") ? "none" : "";
   document.getElementById("babyView").style.display = (v === "baby") ? "" : "none";
   if(v === "baby") renderBabyView(); else renderShopList();
 }
 
 function renderShopList(){
-  var items = (state.shopItems || []).slice();
+  var kind = shopView(), buy = kind === "buy";
+  var items = (state.shopItems || []).filter(function(x){ return shopKind(x) === kind; });
   var todo = items.filter(function(x){ return !x.done; }).sort(function(a,b){ return (a.at||0)-(b.at||0); });
   var done = items.filter(function(x){ return x.done; }).sort(function(a,b){ return (b.doneAt||0)-(a.doneAt||0); });
+  document.getElementById("shopTitle").textContent = buy ? "살 것" : "할 일";
+  document.getElementById("shopDoneTitle").textContent = buy ? "구매 완료" : "완료";
+  document.getElementById("shopInput").placeholder = buy ? "살 것 입력 (예: 건전지, 수세미)" : "할 일 입력 (예: 베란다 청소)";
   document.getElementById("shopCount").textContent = todo.length ? "· "+todo.length+"개" : "";
   document.getElementById("shopTodoList").innerHTML = todo.length
     ? todo.map(shopRowHtml).join("")
-    : '<div class="empty-state" style="padding:14px 4px;">사야할 게 없어요. 생각나면 바로 적어두세요.</div>';
+    : '<div class="empty-state" style="padding:14px 4px;">'+(buy ? "살 게 없어요." : "할 일이 없어요.")+' 생각나면 바로 적어두세요.</div>';
   document.getElementById("shopDoneBox").style.display = done.length ? "block" : "none";
   document.getElementById("shopDoneCount").textContent = done.length ? "· "+done.length+"개" : "";
   document.getElementById("shopDoneList").innerHTML = done.map(shopRowHtml).join("");
@@ -4076,7 +4184,7 @@ function shopAddItem(){
   var inp = document.getElementById("shopInput");
   var text = inp.value.trim();
   if(!text) return;
-  state.shopItems.push({ id: uid(), text: text, done: false, at: Date.now() });
+  state.shopItems.push({ id: uid(), text: text, done: false, at: Date.now(), kind: shopView() === "buy" ? "buy" : "todo" });
   inp.value = "";
   saveState();
   renderShopTab();
@@ -4100,6 +4208,9 @@ function wireShopTab(){
         it.done = e.target.checked;
         if(it.done) it.doneAt = Date.now(); else delete it.doneAt;
         saveState(); renderShopTab();
+      } else if(e.target.classList.contains("shopmove")){
+        it.kind = shopKind(it) === "buy" ? "todo" : "buy";
+        saveState(); renderShopTab();
       } else if(e.target.classList.contains("shopdel")){
         state.shopItems = state.shopItems.filter(function(x){ return x.id !== it.id; });
         saveState(); renderShopTab();
@@ -4113,12 +4224,216 @@ function wireShopTab(){
     });
   });
   document.getElementById("shopClearDone").addEventListener("click", function(){
-    var n = state.shopItems.filter(function(x){ return x.done; }).length;
+    var kind = shopView();
+    var gone = function(x){ return x.done && shopKind(x) === kind; };
+    var n = state.shopItems.filter(gone).length;
     if(!n) return;
-    showConfirm("구매 완료 항목 비우기", "구매 완료로 체크한 "+n+"개 항목을 모두 삭제할까요?", function(){
-      state.shopItems = state.shopItems.filter(function(x){ return !x.done; });
+    showConfirm("완료 항목 비우기", "완료로 체크한 "+n+"개 항목을 모두 삭제할까요?", function(){
+      state.shopItems = state.shopItems.filter(function(x){ return !gone(x); });
       saveState(); renderShopTab();
     });
+  });
+}
+
+/* ================= 기한 관리 (유통기한 · 교체주기 · 부부 공유) ================= */
+var STOCK_PLACES = [
+  {id:"fridge", label:"🧊 메인 냉장고", big:true,  done:"다 먹음"},
+  {id:"pantry", label:"🥫 실온보관함",  big:true,  done:"다 씀"},
+  {id:"kimchi", label:"🥬 김치냉장고",  big:false, done:"다 먹음"},
+  {id:"etc",    label:"🔧 기타 관리",   big:false, done:"완료"}
+];
+var stockEdit = { id:null, place:"fridge", mode:"cycle" };
+var stockUndoData = null, stockUndoTimer = null;
+
+function isoOf(d){ return d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate()); }
+function isoToDate(s){ var p = s.split("-"); return new Date(+p[0], +p[1]-1, +p[2]); }
+function addMonthsClamped(d, n){
+  var t = new Date(d.getFullYear(), d.getMonth()+n, 1);
+  var last = new Date(t.getFullYear(), t.getMonth()+1, 0).getDate();
+  t.setDate(Math.min(d.getDate(), last));
+  return t;
+}
+function stockDueDate(x){
+  if(x.every > 0 && x.last){
+    var d = isoToDate(x.last);
+    if(x.unit === "d") d.setDate(d.getDate() + Number(x.every)); else d = addMonthsClamped(d, Number(x.every));
+    return isoOf(d);
+  }
+  return x.due || "";
+}
+function stockDays(x){
+  var due = stockDueDate(x);
+  if(!due) return null;
+  return Math.round((isoToDate(due) - isoToDate(isoOf(new Date()))) / 86400000);
+}
+/* 임박 기준: 식품 3일, 기타 14일 */
+function stockStatus(x){
+  var d = stockDays(x);
+  if(d === null) return "";
+  if(d < 0) return "over";
+  return d <= (x.place === "etc" ? 14 : 3) ? "soon" : "";
+}
+function stockSort(a,b){
+  var x = stockDays(a), y = stockDays(b);
+  if(x === null) x = 1e9;
+  if(y === null) y = 1e9;
+  return x - y || (a.at||0) - (b.at||0);
+}
+function stockRowHtml(x, place){
+  var d = stockDays(x), due = stockDueDate(x);
+  var badge = d === null ? "—" : (d < 0 ? "+"+(-d)+"일" : (d === 0 ? "오늘" : "D-"+d));
+  var sub = due ? due.slice(2).replace(/-/g,".")+"까지" : "기한 없음";
+  if(x.every > 0) sub = x.every + (x.unit === "d" ? "일" : "개월") + " 주기 · " + sub;
+  return '<div class="stockrow '+stockStatus(x)+'" data-id="'+x.id+'">'+
+    '<span class="stockd">'+badge+'</span>'+
+    '<button class="stockname"><b>'+escapeHtml(x.name)+'</b><span>'+escapeHtml(sub)+'</span></button>'+
+    '<button class="stockcart" title="살 것에 담기" aria-label="살 것에 담기">🛒</button>'+
+    '<button class="stockact">'+place.done+'</button></div>';
+}
+function renderStockTab(){
+  var items = state.stockItems || [];
+  document.getElementById("stockGrid").innerHTML = STOCK_PLACES.map(function(p){
+    var list = items.filter(function(x){ return x.place === p.id; }).sort(stockSort);
+    var body = "";
+    if(!list.length){
+      body = '<div class="stockempty">'+(p.id === "etc" ? "엔진오일 교체, 샤워기 필터처럼 챙길 일을 등록하세요." : "등록한 항목이 없어요. 자주 까먹는 것부터 넣어보세요.")+'</div>';
+    } else if(p.id === "etc"){
+      var groups = [];
+      list.forEach(function(x){ var g = x.group || "분류 없음"; if(groups.indexOf(g) < 0) groups.push(g); });
+      body = groups.map(function(g){
+        return '<div class="stockgroup">'+escapeHtml(g)+'</div>' +
+          list.filter(function(x){ return (x.group || "분류 없음") === g; }).map(function(x){ return stockRowHtml(x, p); }).join("");
+      }).join("");
+    } else {
+      body = list.map(function(x){ return stockRowHtml(x, p); }).join("");
+    }
+    return '<section class="cardbox stockbox'+(p.big?' big':'')+'" data-place="'+p.id+'">'+
+      '<div class="stockhead"><h3>'+p.label+'<small>'+(list.length ? list.length+"개" : "")+'</small></h3><button class="stockadd">+ 추가</button></div>'+body+'</section>';
+  }).join("");
+}
+function updateStockAlerts(){
+  var hot = (state.stockItems || []).filter(function(x){ return stockStatus(x); }).sort(stockSort);
+  document.querySelectorAll('.navitem[data-tab="stock"], #bottomNavList .navitem[data-tab="shop"]').forEach(function(b){
+    var el = b.querySelector(".navbadge");
+    if(!hot.length){ if(el) el.remove(); return; }
+    if(!el){ el = document.createElement("i"); el.className = "navbadge"; b.appendChild(el); }
+    el.textContent = hot.length;
+  });
+  var card = document.getElementById("homeStockAlert");
+  card.style.display = hot.length ? "block" : "none";
+  card.textContent = hot.length ? "⏳ 기한 임박·지남 "+hot.length+"건 · "+hot.slice(0,3).map(function(x){ return x.name; }).join(", ")+(hot.length > 3 ? " 외" : "")+"  ›" : "";
+}
+function stockFind(id){ return (state.stockItems || []).filter(function(x){ return x.id === id; })[0]; }
+function setStockForm(){
+  var etc = stockEdit.place === "etc", cycle = etc && stockEdit.mode === "cycle";
+  document.querySelectorAll("#stockPlace button").forEach(function(b){ b.classList.toggle("active", b.dataset.place === stockEdit.place); });
+  document.querySelectorAll("#stockMode button").forEach(function(b){ b.classList.toggle("active", b.dataset.mode === stockEdit.mode); });
+  document.getElementById("stEtcWrap").style.display = etc ? "" : "none";
+  document.getElementById("stCycleWrap").style.display = cycle ? "" : "none";
+  document.getElementById("stDueWrap").style.display = cycle ? "none" : "";
+  document.getElementById("stDueLabel").textContent = etc ? "기한" : "유통기한 (비워도 돼요)";
+}
+function openStockModal(id, place){
+  var x = id ? stockFind(id) : null;
+  stockEdit = { id: x ? x.id : null, place: x ? x.place : place, mode: x && !(x.every > 0) ? "date" : "cycle" };
+  document.getElementById("stockModalTitle").textContent = x ? "항목 수정" : "항목 추가";
+  document.getElementById("stName").value = x ? x.name : "";
+  document.getElementById("stGroup").value = x ? (x.group || "") : "";
+  document.getElementById("stEvery").value = x && x.every ? x.every : 6;
+  document.getElementById("stUnit").value = x && x.unit ? x.unit : "m";
+  document.getElementById("stLast").value = x && x.last ? x.last : isoOf(new Date());
+  document.getElementById("stDue").value = x && x.due ? x.due : "";
+  document.getElementById("stDelete").style.display = x ? "" : "none";
+  var seen = ["차량","집 관리"];
+  (state.stockItems || []).forEach(function(i){ if(i.group && seen.indexOf(i.group) < 0) seen.push(i.group); });
+  document.getElementById("stGroupList").innerHTML = seen.map(function(g){ return '<option value="'+escapeHtml(g).replace(/"/g,"&quot;")+'">'; }).join("");
+  setStockForm();
+  openOverlay("stockOverlay");
+  if(!x) document.getElementById("stName").focus();
+}
+function saveStockModal(){
+  var name = document.getElementById("stName").value.trim();
+  if(!name){ document.getElementById("stName").focus(); return; }
+  var etc = stockEdit.place === "etc", cycle = etc && stockEdit.mode === "cycle";
+  var old = stockEdit.id ? stockFind(stockEdit.id) : null;
+  var data = { id: old ? old.id : uid(), at: old ? old.at : Date.now(), place: stockEdit.place, name: name,
+    group: etc ? document.getElementById("stGroup").value.trim() : "",
+    every: cycle ? Math.max(1, parseInt(document.getElementById("stEvery").value, 10) || 1) : 0,
+    unit: document.getElementById("stUnit").value,
+    last: cycle ? (document.getElementById("stLast").value || isoOf(new Date())) : "",
+    due: cycle ? "" : document.getElementById("stDue").value };
+  var i = old ? state.stockItems.indexOf(old) : -1;
+  if(i > -1) state.stockItems[i] = data; else state.stockItems.push(data);
+  saveState(); closeOverlay("stockOverlay"); render();
+}
+function showStockUndo(text, before){
+  stockUndoData = before;
+  document.getElementById("stockUndoText").textContent = text;
+  document.getElementById("stockUndoBtn").style.display = before ? "" : "none";
+  document.getElementById("stockUndo").style.display = "flex";
+  if(stockUndoTimer) clearTimeout(stockUndoTimer);
+  stockUndoTimer = setTimeout(function(){ document.getElementById("stockUndo").style.display = "none"; }, 5000);
+}
+function stockComplete(x){
+  var before = clone(x);
+  if(x.every > 0){ x.last = isoOf(new Date()); }
+  else { state.stockItems = state.stockItems.filter(function(i){ return i.id !== x.id; }); }
+  saveState(); render();
+  showStockUndo(before.name + (before.every > 0 ? " · 다음 날짜로 갱신" : " · 목록에서 뺐어요"), before);
+}
+function stockToBuy(x){
+  var dup = state.shopItems.some(function(i){ return !i.done && shopKind(i) === "buy" && i.text === x.name; });
+  if(!dup){ state.shopItems.push({ id: uid(), text: x.name, done: false, at: Date.now(), kind: "buy" }); saveState(); }
+  showStockUndo(x.name + (dup ? " · 이미 살 것에 있어요" : " · 살 것에 담았어요"), null);
+}
+function wireStockTab(){
+  document.getElementById("stockGrid").addEventListener("click", function(e){
+    var box = e.target.closest(".stockbox");
+    if(!box) return;
+    if(e.target.closest(".stockadd")){ openStockModal(null, box.dataset.place); return; }
+    var row = e.target.closest(".stockrow");
+    var x = row && stockFind(row.dataset.id);
+    if(!x) return;
+    if(e.target.closest(".stockact")) stockComplete(x);
+    else if(e.target.closest(".stockcart")) stockToBuy(x);
+    else if(e.target.closest(".stockname")) openStockModal(x.id);
+  });
+  document.getElementById("stockUndoBtn").addEventListener("click", function(){
+    var b = stockUndoData;
+    if(!b) return;
+    var cur = stockFind(b.id);
+    if(cur) state.stockItems[state.stockItems.indexOf(cur)] = b; else state.stockItems.push(b);
+    stockUndoData = null;
+    document.getElementById("stockUndo").style.display = "none";
+    saveState(); render();
+  });
+  document.querySelectorAll("#stockPlace button").forEach(function(b){
+    b.addEventListener("click", function(){ stockEdit.place = b.dataset.place; setStockForm(); });
+  });
+  document.querySelectorAll("#stockMode button").forEach(function(b){
+    b.addEventListener("click", function(){ stockEdit.mode = b.dataset.mode; setStockForm(); });
+  });
+  document.querySelectorAll("#stQuick button").forEach(function(b){
+    b.addEventListener("click", function(){
+      var d = new Date();
+      if(b.dataset.m) d = addMonthsClamped(d, +b.dataset.m); else d.setDate(d.getDate() + +b.dataset.d);
+      document.getElementById("stDue").value = isoOf(d);
+    });
+  });
+  document.getElementById("stSave").addEventListener("click", saveStockModal);
+  document.getElementById("stName").addEventListener("keydown", function(e){ if(e.key === "Enter" && !e.isComposing) saveStockModal(); });
+  document.getElementById("stCancel").addEventListener("click", function(){ closeOverlay("stockOverlay"); });
+  document.getElementById("stockOverlay").addEventListener("click", function(e){ if(e.target.id === "stockOverlay") closeOverlay("stockOverlay"); });
+  document.getElementById("stDelete").addEventListener("click", function(){
+    var x = stockFind(stockEdit.id);
+    if(!x) return;
+    state.stockItems = state.stockItems.filter(function(i){ return i.id !== x.id; });
+    saveState(); closeOverlay("stockOverlay"); render();
+    showStockUndo(x.name + " · 삭제했어요", clone(x));
+  });
+  document.getElementById("homeStockAlert").addEventListener("click", function(){ switchTab("stock"); });
+  document.querySelectorAll(".salimseg button").forEach(function(b){
+    b.addEventListener("click", function(){ switchTab(b.dataset.salim); });
   });
 }
 
@@ -5932,6 +6247,7 @@ function wireEvents(){
   });
   document.getElementById("btnAddLoanMini").addEventListener("click", function(){ openLoanModal(null); });
   wireShopTab();
+  wireStockTab();
   wireBabyView();
   document.getElementById("btnAddPlanItem").addEventListener("click", function(){ openPlanItemModal(null); });
   document.getElementById("btnAddPrepay").addEventListener("click", addPrepayToCurrentLoan);
