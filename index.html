@@ -992,6 +992,7 @@ table.bprev tr.hdr td{background:var(--card-2);}
             <div class="cardtitle" id="catChartTitle">카테고리별 지출</div>
             <div class="acchint" id="catChartNote" style="margin:-6px 0 8px;"></div>
             <div class="chartwrap" id="catChartBox"><canvas id="catChart"></canvas></div>
+            <div id="catFixedRow" style="text-align:center;margin-top:10px;"><button type="button" class="pillbtn" id="catFixedToggle"></button></div>
           </div>
           <div class="cardbox">
             <div class="cardtitle">비중</div>
@@ -2400,6 +2401,11 @@ function todayIso(){
 function monthKeyFromDate(y,m){ return y+"-"+pad2(m+1); }
 function txMonthKey(iso){ return iso.slice(0,7); }
 
+var CAT_HIDE_FIXED_KEY = "kr_cashflow_cat_hide_fixed";
+function loadCatHideFixed(){
+  try{ return localStorage.getItem(CAT_HIDE_FIXED_KEY) === "1"; }catch(e){ return false; }
+}
+
 /* ---- UI (non-persisted) state ---- */
 var ui = {
   activeTab: "home",
@@ -2418,6 +2424,7 @@ var ui = {
   planRange: null,
   txType: "expense",
   catType: "expense",   // 카테고리 탭에서 보는 종류
+  catHideFixed: loadCatHideFixed(),   // 카테고리 탭: 고정비 빼고 보기 (기기별 저장)
   selDate: null,
   editingEventId: null,
   evOwner: "h",
@@ -3336,9 +3343,17 @@ function renderCategoryTab(){
   document.getElementById("categorySearch").value = f.q;
 
   var all = transactionsInPeriod().filter(function(t){ return t.type === (isInc ? "income" : "expense"); });
+  // 고정비 스위치를 끄면 합계·건수·그래프·내역 모두 변동생활비(고정비·저축 제외)만 보여준다
+  var varOnly = !isInc && ui.catHideFixed;
+  document.getElementById("catFixedRow").style.display = isInc ? "none" : "";
+  var fixedBtn = document.getElementById("catFixedToggle");
+  fixedBtn.textContent = ui.catHideFixed ? "고정비 미포함" : "✓ 고정비 포함";
+  fixedBtn.classList.toggle("on", !ui.catHideFixed);
+  fixedBtn.setAttribute("aria-pressed", String(!ui.catHideFixed));
+  if(varOnly) all = all.filter(function(t){ return !isFixedTx(t) && !isSaving(t); });
   var tot = periodTotals(all);
   document.getElementById("categorySummary").innerHTML =
-    scard((ui.viewMode==="all"?"전체":"이번달")+(isInc?" 수입":" 지출(실부담)")+" 합계",
+    scard((ui.viewMode==="all"?"전체":"이번달")+(isInc?" 수입":(varOnly?" 변동생활비(실부담)":" 지출(실부담)"))+" 합계",
           won(isInc ? tot.income : all.reduce(function(s,t){ return isSaving(t) ? s : s+netAmount(t); }, 0)), isInc ? "income" : "expense") +
     scard("건수", all.length+"건", "");
 
@@ -3361,7 +3376,7 @@ function renderCategoryTab(){
 
 function renderCategoryChart(txList, isInc, fullList){
   var titleEl = document.getElementById("catChartTitle");
-  titleEl.textContent = (ui.viewMode==="all"?"전체기간":periodLabel())+" 카테고리별 "+(isInc?"수입":"지출");
+  titleEl.textContent = (ui.viewMode==="all"?"전체기간":periodLabel())+" 카테고리별 "+(isInc?"수입":(ui.catHideFixed?"변동생활비":"지출"));
 
   var excludedNames = [];
   if(fullList){
@@ -6295,6 +6310,11 @@ function wireEvents(){
 
   document.querySelectorAll("#catTypeToggle button").forEach(function(b){
     b.addEventListener("click", function(){ setCatType(b.dataset.type); });
+  });
+  document.getElementById("catFixedToggle").addEventListener("click", function(){
+    ui.catHideFixed = !ui.catHideFixed;
+    try{ localStorage.setItem(CAT_HIDE_FIXED_KEY, ui.catHideFixed ? "1" : "0"); }catch(err){}
+    render();
   });
   document.getElementById("categoryCatFilter").addEventListener("change", function(e){
     (ui.catType === "income" ? ui.listFilter.income : ui.listFilter.category).cat = e.target.value; render();
