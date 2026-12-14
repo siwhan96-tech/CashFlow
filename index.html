@@ -714,6 +714,17 @@ body{font-family:var(--font);font-size:var(--fs-base);letter-spacing:-0.01em;lin
 .legend-row.picked{background:var(--primary-dim);box-shadow:0 0 0 6px var(--primary-dim);border-radius:4px;}
 .legend-dot{width:10px;height:10px;border-radius:3px;}
 .legend-amt{font-weight:700;}
+/* 카테고리 탭: 큰 도넛 + 조각 옆에 띄운 라벨 */
+.catcard{margin-bottom:18px;}
+.catsvg{display:block;width:100%;overflow:visible;font-family:inherit;}
+.catsvg .slice,.catsvg .lbl{cursor:pointer;transition:opacity .15s;}
+.catsvg .lead{fill:none;stroke-width:1.2;}
+.catsvg .n{font-size:11px;font-weight:700;fill:var(--text);}
+.catsvg .p{font-weight:600;fill:var(--text-dim);}
+.catsvg .a{font-size:11px;font-weight:600;fill:var(--text-dim);}
+.catsvg.haspick .slice:not(.picked),.catsvg.haspick .lbl:not(.picked){opacity:.35;}
+@media (min-width:760px){ .catsvg .n{font-size:13px;} .catsvg .a{font-size:12.5px;} }
+@media (max-width:759px){ .catcard{padding-left:10px;padding-right:10px;} .catcard .cardtitle{padding-left:6px;} }
 
 /* 칩·필터·입력 */
 .chip{background:var(--card);border-color:var(--border);color:var(--text-dim);}
@@ -989,17 +1000,11 @@ table.bprev tr.hdr td{background:var(--card-2);}
           <button type="button" data-type="income">수입</button>
         </div>
         <div class="grid4" id="categorySummary" style="grid-template-columns:repeat(2,1fr);"></div>
-        <div class="grid2">
-          <div class="cardbox">
-            <div class="cardtitle" id="catChartTitle">카테고리별 지출</div>
-            <div class="acchint" id="catChartNote" style="margin:-6px 0 8px;"></div>
-            <div class="chartwrap" id="catChartBox"><canvas id="catChart"></canvas></div>
-            <div id="catFixedRow" style="text-align:center;margin-top:10px;"><button type="button" class="pillbtn" id="catFixedToggle"></button></div>
-          </div>
-          <div class="cardbox">
-            <div class="cardtitle">비중</div>
-            <div id="catLegend"></div>
-          </div>
+        <div class="cardbox catcard">
+          <div class="cardtitle" id="catChartTitle">카테고리별 지출</div>
+          <div class="acchint" id="catChartNote" style="margin:-6px 0 8px;"></div>
+          <div id="catChartBox"></div>
+          <div id="catFixedRow" style="text-align:center;margin-top:10px;"><button type="button" class="pillbtn" id="catFixedToggle"></button></div>
         </div>
         <div class="cardbox">
           <div class="filters">
@@ -2483,7 +2488,6 @@ function renderOwnerColorList(){
 }
 
 var trendChartInst = null;
-var catChartInst = null;
 
 /* ---- Period helpers ---- */
 function periodLabel(){
@@ -3400,11 +3404,101 @@ function pickCategory(name){
 }
 
 function markPickedCategory(name){
-  document.querySelectorAll("#catLegend .legend-row").forEach(function(row){
-    var on = row.dataset.cat === name;
-    row.classList.toggle("picked", on);
-    row.setAttribute("aria-pressed", String(on));
+  var svg = document.querySelector("#catChartBox svg");
+  if(!svg) return;
+  var found = false;
+  svg.querySelectorAll("[data-cat]").forEach(function(el){
+    var on = el.getAttribute("data-cat") === name;
+    if(on) found = true;
+    el.classList.toggle("picked", on);
+    if(el.classList.contains("lbl")) el.setAttribute("aria-pressed", String(on));
   });
+  svg.classList.toggle("haspick", found);
+}
+
+/* 큰 도넛 + 조각마다 옆에 "이름 %/금액" 라벨. 작은 조각이 한쪽에 몰리지 않게 시작 각도를 골라 좌우를 맞춘다 */
+var catDonutEntries = [], catDonutWidth = 0;
+/* 좁은 화면 라벨용 축약: 428000 → 42.8만 (1만원 미만은 그대로) */
+function manWon(n){
+  return n >= 10000 ? (Math.round(n/1000)/10).toLocaleString("ko-KR") + "만" : won(n);
+}
+function drawCategoryDonut(){
+  var box = document.getElementById("catChartBox");
+  var W = box.clientWidth;
+  if(!W || !catDonutEntries.length) return;
+  catDonutWidth = W;
+  var wide = window.matchMedia("(min-width:760px)").matches;
+  var labelW = wide ? 110 : 52, gap = wide ? 26 : 6, rowH = wide ? 38 : 46;   // 모바일은 이름/%/금액 3줄로 좁게
+  var R = Math.min(wide ? 135 : 120, (W - 2*(labelW+gap))/2), r = R*0.66;
+  var total = catDonutEntries.reduce(function(s,e){ return s+e.amt; }, 0) || 1;
+  var TAU = Math.PI*2;
+
+  var best = null;
+  for(var deg = 0; deg < 360; deg += 5){
+    var a = -Math.PI/2 + deg*Math.PI/180, left = 0, right = 0, spread = 0, mids = [];
+    catDonutEntries.forEach(function(e){
+      var sweep = e.amt/total*TAU, m = a + sweep/2;
+      mids.push({a0:a, a1:a+sweep, m:m});
+      if(Math.cos(m) >= 0) right++; else left++;
+      a += sweep;
+    });
+    // 좌우 개수 차이가 작고, 라벨 위치가 서로 덜 겹치는 각도를 고른다
+    [1,-1].forEach(function(side){
+      var ys = mids.filter(function(s){ return (Math.cos(s.m) >= 0) === (side > 0); })
+                   .map(function(s){ return Math.sin(s.m)*(R+10); }).sort(function(x,y){ return x-y; });
+      for(var i = 1; i < ys.length; i++) spread += Math.max(0, rowH - (ys[i]-ys[i-1]));
+    });
+    var score = Math.abs(left-right)*40 + spread + Math.min(deg, 360-deg)*0.05;
+    if(!best || score < best.score) best = {score:score, mids:mids, rows:Math.max(left,right)};
+  }
+
+  var H = Math.max(2*R + 36, best.rows*rowH + 16), cx = W/2, cy = H/2;
+  var items = best.mids.map(function(s,i){
+    var e = catDonutEntries[i], side = Math.cos(s.m) >= 0 ? 1 : -1;
+    return { e:e, s:s, side:side, y: cy + Math.sin(s.m)*(R+10), color: catDisplayColor(e.name) };
+  });
+  [1,-1].forEach(function(side){
+    var col = items.filter(function(it){ return it.side === side; }).sort(function(a,b){ return a.y-b.y; });
+    var min = rowH/2, max = H - rowH/2, i;
+    for(i = 0; i < col.length; i++) col[i].y = Math.max(col[i].y, i ? col[i-1].y + rowH : min);
+    for(i = col.length-1; i >= 0; i--) col[i].y = Math.min(col[i].y, i < col.length-1 ? col[i+1].y - rowH : max);
+  });
+
+  function pt(a, rad){ return (cx + Math.cos(a)*rad).toFixed(1) + " " + (cy + Math.sin(a)*rad).toFixed(1); }
+  var slices = "", labels = "";
+  items.forEach(function(it){
+    var a0 = it.s.a0, a1 = Math.min(it.s.a1, a0 + TAU - 0.001), big = (a1-a0) > Math.PI ? 1 : 0;
+    var name = escapeHtml(it.e.name);
+    slices += '<path class="slice" data-cat="'+name+'" fill="'+it.color+'" stroke="var(--card)" stroke-width="2" d="M'+pt(a0,R)+' A'+R+' '+R+' 0 '+big+' 1 '+pt(a1,R)+' L'+pt(a1,r)+' A'+r+' '+r+' 0 '+big+' 0 '+pt(a0,r)+' Z"/>';
+    var tx = cx + it.side*(R+gap), pct = Math.round(it.e.amt/total*100);
+    var shown = (!wide && it.e.name.length > 5) ? it.e.name.slice(0,3)+"…" : it.e.name;
+    var anchor = it.side > 0 ? "start" : "end";
+    labels += '<g class="lbl" data-cat="'+name+'" role="button" tabindex="0" aria-label="'+name+' '+pct+'% '+won(it.e.amt)+'">'+
+      '<path class="lead" stroke="'+it.color+'" d="M'+pt(it.s.m,R+1)+' L'+(tx-it.side*(wide?14:6)).toFixed(1)+' '+it.y.toFixed(1)+' L'+(tx-it.side*2).toFixed(1)+' '+it.y.toFixed(1)+'"/>'+
+      '<rect x="'+(it.side > 0 ? tx : tx-labelW)+'" y="'+(it.y-rowH/2)+'" width="'+labelW+'" height="'+rowH+'" fill="transparent"/>'+
+      (wide
+        ? '<text x="'+tx+'" y="'+(it.y-2)+'" text-anchor="'+anchor+'" class="n">'+escapeHtml(shown)+' <tspan class="p">'+pct+'%</tspan></text>'+
+          '<text x="'+tx+'" y="'+(it.y+15)+'" text-anchor="'+anchor+'" class="a">'+won(it.e.amt)+'</text>'
+        : '<text x="'+tx+'" y="'+(it.y-9)+'" text-anchor="'+anchor+'" class="n">'+escapeHtml(shown)+'</text>'+
+          '<text x="'+tx+'" y="'+(it.y+4)+'" text-anchor="'+anchor+'" class="a">'+pct+'%</text>'+
+          '<text x="'+tx+'" y="'+(it.y+17)+'" text-anchor="'+anchor+'" class="a">'+manWon(it.e.amt)+'</text>')+
+      '</g>';
+  });
+  box.innerHTML = '<svg class="catsvg" viewBox="0 0 '+W+' '+H+'" height="'+H+'">'+slices+labels+'</svg>';
+  box.querySelectorAll("[data-cat]").forEach(function(el){
+    el.addEventListener("click", function(){ pickCategory(el.getAttribute("data-cat")); });
+    el.addEventListener("keydown", function(ev){
+      if(ev.key === "Enter" || ev.key === " "){ ev.preventDefault(); pickCategory(el.getAttribute("data-cat")); }
+    });
+  });
+  var isInc = ui.catType === "income";
+  markPickedCategory((isInc ? ui.listFilter.income : ui.listFilter.category).cat);
+}
+if(window.ResizeObserver){
+  new ResizeObserver(function(){
+    var box = document.getElementById("catChartBox");
+    if(box.clientWidth && box.clientWidth !== catDonutWidth) requestAnimationFrame(drawCategoryDonut);
+  }).observe(document.getElementById("catChartBox"));
 }
 
 function renderCategoryChart(txList, isInc, fullList){
@@ -3435,51 +3529,13 @@ function renderCategoryChart(txList, isInc, fullList){
   var total = entries.reduce(function(s,e){ return s+e.amt; }, 0);
 
   var box = document.getElementById("catChartBox");
-  var legend = document.getElementById("catLegend");
-
-  if(entries.length === 0){
-    box.innerHTML = '<canvas id="catChart"></canvas>';
-    if(catChartInst){ catChartInst.destroy(); catChartInst = null; }
-    legend.innerHTML = '<div class="empty-state">'+(isInc?"수입":"지출")+' 내역이 없어요.</div>';
+  catDonutEntries = entries.filter(function(e){ return e.amt > 0; });
+  if(!catDonutEntries.length){
+    box.innerHTML = '<div class="empty-state">'+(isInc?"수입":"지출")+' 내역이 없어요.</div>';
     return;
   }
-
-  // recreate canvas to handle empty->populated and vice versa cleanly
-  box.innerHTML = '<canvas id="catChart"></canvas>';
-  var canvas = document.getElementById("catChart");
-  if(catChartInst){ catChartInst.destroy(); catChartInst = null; }
-
-  legend.innerHTML = entries.map(function(e,i){
-    var pct = total ? Math.round(e.amt/total*100) : 0;
-    return '<div class="legend-row pick" role="button" tabindex="0" data-cat="'+escapeHtml(e.name)+'">'+
-      '<span class="legend-dot" style="background:'+catDisplayColor(e.name)+'"></span>'+
-      '<span class="legend-name">'+escapeHtml(e.name)+'</span>'+
-      '<span class="legend-pct">'+pct+'%</span>'+
-      '<span class="legend-amt">'+won(e.amt)+'</span>'+
-    '</div>';
-  }).join("");
-  legend.querySelectorAll(".legend-row").forEach(function(row){
-    row.addEventListener("click", function(){ pickCategory(row.dataset.cat); });
-    row.addEventListener("keydown", function(ev){
-      if(ev.key === "Enter" || ev.key === " "){ ev.preventDefault(); pickCategory(row.dataset.cat); }
-    });
-  });
-  markPickedCategory((isInc ? ui.listFilter.income : ui.listFilter.category).cat);
-
-  if(typeof Chart === "undefined") return;
-  applyChartTheme();
-  catChartInst = new Chart(canvas.getContext("2d"), {
-    type: "doughnut",
-    data: {
-      labels: entries.map(function(e){ return e.name; }),
-      datasets: [{ data: entries.map(function(e){ return e.amt; }), backgroundColor: entries.map(function(e){ return catDisplayColor(e.name); }), borderWidth:2, borderColor: cssVar("--card"), hoverOffset:4 }]
-    },
-    options: { responsive:true, maintainAspectRatio:false, cutout:"72%",
-      onClick:function(ev, hits){ if(hits.length) pickCategory(entries[hits[0].index].name); },
-      onHover:function(ev, hits){ canvas.style.cursor = hits.length ? "pointer" : "default"; },
-      plugins:{ legend:{ display:false },
-      tooltip:{ callbacks:{ label:function(c){ return " "+c.label+"  "+won(c.parsed); } } } } }
-  });
+  catDonutWidth = 0;
+  drawCategoryDonut();
 }
 
 /* ================= CARD TAB ================= */
