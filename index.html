@@ -714,17 +714,21 @@ body{font-family:var(--font);font-size:var(--fs-base);letter-spacing:-0.01em;lin
 .legend-row.picked{background:var(--primary-dim);box-shadow:0 0 0 6px var(--primary-dim);border-radius:4px;}
 .legend-dot{width:10px;height:10px;border-radius:3px;}
 .legend-amt{font-weight:700;}
-/* 카테고리 탭: 큰 도넛 + 조각 옆에 띄운 라벨 */
+/* 카테고리 탭: 큰 조각은 도넛 옆에 라벨, 작은 항목은 아래 한 줄 */
 .catcard{margin-bottom:18px;}
 .catsvg{display:block;width:100%;overflow:visible;font-family:inherit;}
 .catsvg .slice,.catsvg .lbl{cursor:pointer;transition:opacity .15s;}
-.catsvg .lead{fill:none;stroke-width:1.2;}
-.catsvg .n{font-size:11px;font-weight:700;fill:var(--text);}
-.catsvg .p{font-weight:600;fill:var(--text-dim);}
-.catsvg .a{font-size:11px;font-weight:600;fill:var(--text-dim);}
+.catsvg .n{font-size:11.5px;font-weight:800;}
+.catsvg .a{font-size:11.5px;font-weight:600;fill:var(--text);}
+.catsvg .cap{font-size:11.5px;font-weight:600;fill:var(--text-dim);}
+.catsvg .sum{font-size:19px;font-weight:800;fill:var(--text);}
 .catsvg.haspick .slice:not(.picked),.catsvg.haspick .lbl:not(.picked){opacity:.35;}
-@media (min-width:760px){ .catsvg .n{font-size:13px;} .catsvg .a{font-size:12.5px;} }
-@media (max-width:759px){ .catcard{padding-left:10px;padding-right:10px;} .catcard .cardtitle{padding-left:6px;} }
+.catchips{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 6px;margin-top:10px;padding-top:8px;border-top:1px solid var(--border);}
+.catchips:empty{display:none;}
+.catchip{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:4px 7px;border:1px solid transparent;border-radius:var(--r-md);background:none;color:var(--text);font:inherit;font-size:12px;cursor:pointer;}
+.catchip.picked{background:var(--primary-dim);border-color:var(--primary);}
+@media (min-width:760px){ .catsvg .n,.catsvg .a{font-size:13px;} .catsvg .sum{font-size:21px;} .catchip{font-size:13px;} }
+@media (max-width:759px){ .catcard{padding-left:12px;padding-right:12px;} .catcard .cardtitle{padding-left:4px;} }
 
 /* 칩·필터·입력 */
 .chip{background:var(--card);border-color:var(--border);color:var(--text-dim);}
@@ -1004,6 +1008,7 @@ table.bprev tr.hdr td{background:var(--card-2);}
           <div class="cardtitle" id="catChartTitle">카테고리별 지출</div>
           <div class="acchint" id="catChartNote" style="margin:-6px 0 8px;"></div>
           <div id="catChartBox"></div>
+          <div class="catchips" id="catChips"></div>
           <div id="catFixedRow" style="text-align:center;margin-top:10px;"><button type="button" class="pillbtn" id="catFixedToggle"></button></div>
         </div>
         <div class="cardbox">
@@ -3404,89 +3409,95 @@ function pickCategory(name){
 }
 
 function markPickedCategory(name){
-  var svg = document.querySelector("#catChartBox svg");
-  if(!svg) return;
-  var found = false;
-  svg.querySelectorAll("[data-cat]").forEach(function(el){
+  var card = document.getElementById("catChartBox").parentNode;
+  var svg = card.querySelector("svg.catsvg"), found = false;
+  card.querySelectorAll("[data-cat]").forEach(function(el){
     var on = el.getAttribute("data-cat") === name;
     if(on) found = true;
     el.classList.toggle("picked", on);
-    if(el.classList.contains("lbl")) el.setAttribute("aria-pressed", String(on));
+    if(el.tagName === "BUTTON") el.setAttribute("aria-pressed", String(on));
   });
-  svg.classList.toggle("haspick", found);
+  if(svg) svg.classList.toggle("haspick", found);
 }
 
-/* 큰 도넛 + 조각마다 옆에 "이름 %/금액" 라벨. 작은 조각이 한쪽에 몰리지 않게 시작 각도를 골라 좌우를 맞춘다 */
-var catDonutEntries = [], catDonutWidth = 0;
-/* 좁은 화면 라벨용 축약: 428000 → 42.8만 (1만원 미만은 그대로) */
+/* 좁은 화면용 축약: 428000 → 42.8만 (1만원 미만은 그대로) */
 function manWon(n){
   return n >= 10000 ? (Math.round(n/1000)/10).toLocaleString("ko-KR") + "만" : won(n);
 }
+
+var catDonutEntries = [], catDonutWidth = 0, catDonutCaption = "";
+/* 도넛: 4% 이상은 조각 옆에 이름·%·금액, 작은 항목(과 자리가 겹치는 항목)은 아래 한 줄. 가운데는 합계 */
 function drawCategoryDonut(){
   var box = document.getElementById("catChartBox");
   var W = box.clientWidth;
   if(!W || !catDonutEntries.length) return;
   catDonutWidth = W;
   var wide = window.matchMedia("(min-width:760px)").matches;
-  var labelW = wide ? 110 : 52, gap = wide ? 26 : 6, rowH = wide ? 38 : 46;   // 모바일은 이름/%/금액 3줄로 좁게
-  var R = Math.min(wide ? 135 : 120, (W - 2*(labelW+gap))/2), r = R*0.66;
+  var R = Math.max(70, Math.min(wide ? 140 : 100, (W - (wide ? 240 : 144))/2)), r = R*0.63;
+  var cx = W/2, cy = R + 60, H = 2*cy, TAU = Math.PI*2, lineH = wide ? 15 : 13;
   var total = catDonutEntries.reduce(function(s,e){ return s+e.amt; }, 0) || 1;
-  var TAU = Math.PI*2;
-
-  var best = null;
-  for(var deg = 0; deg < 360; deg += 5){
-    var a = -Math.PI/2 + deg*Math.PI/180, left = 0, right = 0, spread = 0, mids = [];
-    catDonutEntries.forEach(function(e){
-      var sweep = e.amt/total*TAU, m = a + sweep/2;
-      mids.push({a0:a, a1:a+sweep, m:m});
-      if(Math.cos(m) >= 0) right++; else left++;
-      a += sweep;
-    });
-    // 좌우 개수 차이가 작고, 라벨 위치가 서로 덜 겹치는 각도를 고른다
-    [1,-1].forEach(function(side){
-      var ys = mids.filter(function(s){ return (Math.cos(s.m) >= 0) === (side > 0); })
-                   .map(function(s){ return Math.sin(s.m)*(R+10); }).sort(function(x,y){ return x-y; });
-      for(var i = 1; i < ys.length; i++) spread += Math.max(0, rowH - (ys[i]-ys[i-1]));
-    });
-    var score = Math.abs(left-right)*40 + spread + Math.min(deg, 360-deg)*0.05;
-    if(!best || score < best.score) best = {score:score, mids:mids, rows:Math.max(left,right)};
-  }
-
-  var H = Math.max(2*R + 36, best.rows*rowH + 16), cx = W/2, cy = H/2;
-  var items = best.mids.map(function(s,i){
-    var e = catDonutEntries[i], side = Math.cos(s.m) >= 0 ? 1 : -1;
-    return { e:e, s:s, side:side, y: cy + Math.sin(s.m)*(R+10), color: catDisplayColor(e.name) };
-  });
-  [1,-1].forEach(function(side){
-    var col = items.filter(function(it){ return it.side === side; }).sort(function(a,b){ return a.y-b.y; });
-    var min = rowH/2, max = H - rowH/2, i;
-    for(i = 0; i < col.length; i++) col[i].y = Math.max(col[i].y, i ? col[i-1].y + rowH : min);
-    for(i = col.length-1; i >= 0; i--) col[i].y = Math.min(col[i].y, i < col.length-1 ? col[i+1].y - rowH : max);
-  });
-
+  var money = function(n){ return wide ? won(n) : manWon(n); };
   function pt(a, rad){ return (cx + Math.cos(a)*rad).toFixed(1) + " " + (cy + Math.sin(a)*rad).toFixed(1); }
-  var slices = "", labels = "";
-  items.forEach(function(it){
-    var a0 = it.s.a0, a1 = Math.min(it.s.a1, a0 + TAU - 0.001), big = (a1-a0) > Math.PI ? 1 : 0;
-    var name = escapeHtml(it.e.name);
-    slices += '<path class="slice" data-cat="'+name+'" fill="'+it.color+'" stroke="var(--card)" stroke-width="2" d="M'+pt(a0,R)+' A'+R+' '+R+' 0 '+big+' 1 '+pt(a1,R)+' L'+pt(a1,r)+' A'+r+' '+r+' 0 '+big+' 0 '+pt(a0,r)+' Z"/>';
-    var tx = cx + it.side*(R+gap), pct = Math.round(it.e.amt/total*100);
-    var shown = (!wide && it.e.name.length > 5) ? it.e.name.slice(0,3)+"…" : it.e.name;
-    var anchor = it.side > 0 ? "start" : "end";
-    labels += '<g class="lbl" data-cat="'+name+'" role="button" tabindex="0" aria-label="'+name+' '+pct+'% '+won(it.e.amt)+'">'+
-      '<path class="lead" stroke="'+it.color+'" d="M'+pt(it.s.m,R+1)+' L'+(tx-it.side*(wide?14:6)).toFixed(1)+' '+it.y.toFixed(1)+' L'+(tx-it.side*2).toFixed(1)+' '+it.y.toFixed(1)+'"/>'+
-      '<rect x="'+(it.side > 0 ? tx : tx-labelW)+'" y="'+(it.y-rowH/2)+'" width="'+labelW+'" height="'+rowH+'" fill="transparent"/>'+
-      (wide
-        ? '<text x="'+tx+'" y="'+(it.y-2)+'" text-anchor="'+anchor+'" class="n">'+escapeHtml(shown)+' <tspan class="p">'+pct+'%</tspan></text>'+
-          '<text x="'+tx+'" y="'+(it.y+15)+'" text-anchor="'+anchor+'" class="a">'+won(it.e.amt)+'</text>'
-        : '<text x="'+tx+'" y="'+(it.y-9)+'" text-anchor="'+anchor+'" class="n">'+escapeHtml(shown)+'</text>'+
-          '<text x="'+tx+'" y="'+(it.y+4)+'" text-anchor="'+anchor+'" class="a">'+pct+'%</text>'+
-          '<text x="'+tx+'" y="'+(it.y+17)+'" text-anchor="'+anchor+'" class="a">'+manWon(it.e.amt)+'</text>')+
-      '</g>';
+
+  var a = -Math.PI/2, slices = "", labels = "", small = [];
+  catDonutEntries.forEach(function(e, i){
+    var b = a + Math.min(e.amt/total*TAU, TAU - 0.001), big = (b-a) > Math.PI ? 1 : 0;
+    var name = escapeHtml(e.name), color = catDisplayColor(e.name), pct = Math.round(e.amt/total*100);
+    slices += '<path class="slice" data-cat="'+name+'" fill="'+color+'" stroke="var(--card)" stroke-width="2" d="M'+pt(a,R)+' A'+R+' '+R+' 0 '+big+' 1 '+pt(b,R)+' L'+pt(b,r)+' A'+r+' '+r+' 0 '+big+' 0 '+pt(a,r)+' Z"/>';
+    if(pct < 4){ small.push(i); a = b; return; }
+    var m = (a+b)/2, cos = Math.cos(m);
+    var x = cx + cos*(R+8), y = cy + Math.sin(m)*(R+20);
+    var anchor = cos > 0.35 ? "start" : (cos < -0.35 ? "end" : "middle");
+    var lines = (!wide && e.name.length > 5 && e.name.indexOf(" ") > 0) ? e.name.split(" ") : [e.name];
+    lines = lines.map(escapeHtml);
+    lines[lines.length-1] += " " + pct + "%";
+    var top = y - lines.length*lineH/2 + 4;
+    var text = lines.map(function(t,k){ return '<text class="n" fill="'+color+'" x="'+x.toFixed(1)+'" y="'+(top+k*lineH).toFixed(1)+'" text-anchor="'+anchor+'">'+t+'</text>'; }).join("");
+    text += '<text class="a" x="'+x.toFixed(1)+'" y="'+(top+lines.length*lineH).toFixed(1)+'" text-anchor="'+anchor+'">'+money(e.amt)+'</text>';
+    labels += '<g class="lbl" data-cat="'+name+'" data-i="'+i+'" role="button" tabindex="0">'+text+'</g>';
+    a = b;
   });
-  box.innerHTML = '<svg class="catsvg" viewBox="0 0 '+W+' '+H+'" height="'+H+'">'+slices+labels+'</svg>';
-  box.querySelectorAll("[data-cat]").forEach(function(el){
+  var center = '<text class="cap" x="'+cx+'" y="'+(cy-7)+'" text-anchor="middle">'+escapeHtml(catDonutCaption)+'</text>'+
+               '<text class="sum" x="'+cx+'" y="'+(cy+16)+'" text-anchor="middle">'+money(total)+'</text>';
+  box.innerHTML = '<svg class="catsvg" viewBox="0 0 '+W+' '+H+'" height="'+H+'">'+slices+labels+center+'</svg>';
+  var svg = box.querySelector("svg");
+
+  // 큰 항목부터 자리를 잡고, 다른 라벨과 겹치거나 카드 밖으로 나가면 아래 줄로 내린다
+  var placed = [], minY = cy - R, maxY = cy + R;
+  svg.querySelectorAll(".lbl").forEach(function(g){
+    var raw = g.getBBox(), bb = null;
+    // 살짝 겹치면 위·아래로 조금 비켜 보고, 그래도 안 되면 아래 줄로
+    [0,-6,-12,6,12].some(function(dy){
+      var t = { x:raw.x, y:raw.y+dy, width:raw.width, height:raw.height };
+      var clash = t.x < -4 || t.x + t.width > W + 4 || placed.some(function(q){
+        return t.x < q.x+q.width+3 && q.x < t.x+t.width+3 && t.y < q.y+q.height+1 && q.y < t.y+t.height+1;
+      });
+      if(clash) return false;
+      if(dy) g.setAttribute("transform", "translate(0,"+dy+")");
+      bb = t;
+      return true;
+    });
+    if(!bb){ small.push(Number(g.getAttribute("data-i"))); g.remove(); return; }
+    placed.push(bb);
+    minY = Math.min(minY, bb.y); maxY = Math.max(maxY, bb.y + bb.height);
+  });
+  // 위아래 빈 여백 제거
+  var h = Math.ceil(maxY - minY) + 8;
+  svg.setAttribute("viewBox", "0 "+Math.floor(minY - 4)+" "+W+" "+h);
+  svg.setAttribute("height", h);
+
+  var chips = document.getElementById("catChips");
+  chips.innerHTML = small.sort(function(x,y){ return x-y; }).map(function(i){
+    var e = catDonutEntries[i];
+    return '<button type="button" class="catchip" data-cat="'+escapeHtml(e.name)+'">'+
+      '<span class="legend-dot" style="background:'+catDisplayColor(e.name)+'"></span>'+
+      escapeHtml(e.name)+' '+Math.round(e.amt/total*100)+'% <b>'+money(e.amt)+'</b></button>';
+  }).join("");
+
+  box.parentNode.querySelectorAll("[data-cat]").forEach(function(el){
     el.addEventListener("click", function(){ pickCategory(el.getAttribute("data-cat")); });
+  });
+  svg.querySelectorAll(".lbl").forEach(function(el){
     el.addEventListener("keydown", function(ev){
       if(ev.key === "Enter" || ev.key === " "){ ev.preventDefault(); pickCategory(el.getAttribute("data-cat")); }
     });
@@ -3530,7 +3541,9 @@ function renderCategoryChart(txList, isInc, fullList){
 
   var box = document.getElementById("catChartBox");
   catDonutEntries = entries.filter(function(e){ return e.amt > 0; });
+  catDonutCaption = excludedNames.length ? "그래프 합계" : (ui.viewMode==="all"?"전체":"이번달")+(isInc?" 수입":(ui.catHideFixed?" 변동생활비":" 지출"));
   if(!catDonutEntries.length){
+    document.getElementById("catChips").innerHTML = "";
     box.innerHTML = '<div class="empty-state">'+(isInc?"수입":"지출")+' 내역이 없어요.</div>';
     return;
   }
