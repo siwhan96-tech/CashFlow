@@ -305,7 +305,7 @@ table.bprev tr.hdr td{color:var(--text-dim);background:var(--card-2);}
 
 /* ---- Account chips (card tab) ---- */
 .accchip.off{opacity:.55;}
-.accchip .accimg,.accchip .accimgdel{
+.accchip .accimg,.accchip .accimgdel,.accchip .acccolor{
   width:18px;height:18px;border-radius:50%;background:var(--primary-dim);border:none;
   font-size:10px;display:flex;align-items:center;justify-content:center;padding:0;
 }
@@ -398,6 +398,11 @@ table.bprev tr.hdr td{color:var(--text-dim);background:var(--card-2);}
 .collapse-head{display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none;}
 .collapse-head .arrow{font-size:12px;color:var(--text-dim);transition:transform .15s;}
 .collapse-head.open .arrow{transform:rotate(180deg);}
+/* 카드/계좌 관리: 접혀 있을 땐 박스 없이 작은 글씨 한 줄로만 */
+#accBox.quiet{background:none;border:none;box-shadow:none;padding:4px 0;}
+#accBox.quiet .collapse-head{justify-content:center;gap:6px;}
+#accBox.quiet .cardtitle{font-size:12px;font-weight:600;color:var(--text-dim);}
+#accBox.quiet .cardtitle span{display:none;}
 
 /* ---- Simple list cards (loan) ---- */
 .itemcard{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:10px;}
@@ -561,6 +566,18 @@ table.plantable .plan-rowtag{font-size:9.5px;color:var(--primary);background:var
 .scopehint{font-size:11.5px;color:var(--text-dim);line-height:1.5;}
 .typetoggle button.active[data-owner]{background:var(--primary-dim);color:var(--primary);border-color:var(--primary);}
 .catpickrow{display:flex;gap:8px;}
+/* 카드 색상 고르기 */
+.acccp{margin-top:10px;padding:12px;border:1px solid var(--border);border-radius:14px;background:var(--card-2);}
+.acccp-h{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-bottom:10px;}
+.acccp-x{border:none;background:var(--card);color:var(--text-dim);width:26px;height:26px;border-radius:50%;}
+.acccp-sw{display:flex;flex-wrap:wrap;gap:10px;}
+.acccp-c{width:30px;height:30px;border-radius:50%;border:2px solid var(--card);box-shadow:0 0 0 1px var(--border);}
+.acccp-c.on{box-shadow:0 0 0 3px var(--text);}
+.acccp-row{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap;}
+.acccp-own{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-dim);}
+.acccp-own input{width:38px;height:28px;border:none;background:none;padding:0;}
+.acccp-auto{border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:999px;font-size:12px;padding:6px 12px;}
+.acccp-auto.on{border-color:var(--text);font-weight:800;}
 /* 카드별 지출 타일 */
 .cs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;grid-auto-rows:auto;}
 .cs-grid > #cardDetail{grid-column:1/-1;}
@@ -1084,13 +1101,14 @@ table.bprev tr.hdr td{background:var(--card-2);}
           <div class="cs-hint" id="cardTilesHint">카드를 누르면 그 카드 바로 밑에 내역이 펼쳐지고, 꾹 누르면 순서를 바꿀 수 있어요.</div>
           <div id="cardDetail"></div>
         </div>
-        <div class="cardbox" style="margin-top:18px;">
+        <div class="cardbox" id="accBox" style="margin-top:18px;">
           <div class="collapse-head" id="accBoxHead">
             <div class="cardtitle" style="margin-bottom:0;">⚙️ 카드/계좌 관리 <span style="font-weight:400;font-size:11.5px;color:var(--text-dim);">(추가·삭제·이름변경·실적 목표)</span></div>
             <span class="arrow">▼</span>
           </div>
           <div id="accBoxBody" style="display:none;padding-top:12px;">
             <div class="acclist" id="accList"></div>
+            <div id="accColorPanel"></div>
             <input type="file" accept="image/*" id="accImgInput" style="display:none">
             <div class="accaddrow">
               <input type="text" id="accNewInput" placeholder="카드 또는 계좌 이름 입력">
@@ -2349,6 +2367,7 @@ function loadState(){
       a.includeFixed = a.includeFixed !== false;
       a.off = a.off === true;
       a.img = (typeof a.img === "string" && a.img.indexOf("data:image/") === 0) ? a.img : "";
+      a.color = /^#[0-9a-fA-F]{6}$/.test(a.color || "") ? a.color : "";
       a.imgColor = (a.img && /^#[0-9a-fA-F]{6}$/.test(a.imgColor || "")) ? a.imgColor : "";
       a.excludeCats = Array.isArray(a.excludeCats) ? a.excludeCats.filter(function(x){ return typeof x === "string" && x; }) : [];
       a.excludeWords = Array.isArray(a.excludeWords) ? a.excludeWords.filter(function(x){ return typeof x === "string" && x.trim(); }) : [];
@@ -3728,6 +3747,24 @@ function bindAccImgInput(){
   });
 }
 
+var accColorTarget = "";
+var ACC_COLOR_PRESETS = ["#e5383b","#f77f00","#f2b600","#2a9d5c","#0f9e9a","#2f80ed","#4a4fd6","#8a4fd6","#d6336c","#8d5a3b","#6b7280","#111827"];
+function renderAccColorPanel(){
+  var box = document.getElementById("accColorPanel");
+  if(!box) return;
+  var acc = state.accounts.filter(function(a){ return a.id === accColorTarget; })[0];
+  if(!acc){ box.innerHTML = ""; return; }
+  var cur = acc.color || "";
+  box.innerHTML = '<div class="acccp"><div class="acccp-h"><span><b>'+escapeHtml(acc.name)+'</b> 색상</span><button type="button" class="acccp-x" aria-label="닫기">✕</button></div>'+
+    '<div class="acccp-sw">'+ACC_COLOR_PRESETS.map(function(c){ return '<button type="button" class="acccp-c'+(cur.toLowerCase()===c?' on':'')+'" data-c="'+c+'" style="background:'+c+'" aria-label="'+c+'"></button>'; }).join("")+'</div>'+
+    '<div class="acccp-row"><label class="acccp-own">직접 고르기 <input type="color" id="accColorOwn" value="'+(cur || "#4a4fd6")+'"></label>'+
+    '<button type="button" class="acccp-auto'+(cur?'':' on')+'">자동 (이미지·기본색)</button></div></div>';
+  var setColor = function(c){ acc.color = c; saveState(); render(); };
+  box.querySelector(".acccp-x").addEventListener("click", function(){ accColorTarget = ""; renderAccColorPanel(); });
+  box.querySelectorAll(".acccp-c").forEach(function(b){ b.addEventListener("click", function(){ setColor(b.dataset.c); }); });
+  box.querySelector(".acccp-auto").addEventListener("click", function(){ setColor(""); });
+  box.querySelector("#accColorOwn").addEventListener("change", function(e){ setColor(e.target.value); });
+}
 function renderAccList(){
   bindAccImgInput();
   var box = document.getElementById("accList");
@@ -3745,12 +3782,20 @@ function renderAccList(){
       return '<div class="accchip'+(a.off?' off':'')+'" data-id="'+a.id+'"><span class="accname" data-id="'+a.id+'" style="cursor:pointer;" title="이름 변경">'+escapeHtml(a.name)+'</span>'+goalBadge+
         (a.off ? '<span class="accoffbadge">꺼둠</span>' : '')+
         '<button class="accoff" data-id="'+a.id+'" title="'+(a.off ? '다시 켜기' : '잠시 꺼두기 (안 쓰는 동안 숨김)')+'">'+(a.off ? '👁' : '💤')+'</button>'+
+        '<button class="acccolor" data-id="'+a.id+'" title="카드 색상 정하기" style="box-shadow:inset 0 0 0 2px '+(a.color || 'var(--border)')+';">🎨</button>'+
         '<button class="accimg" data-id="'+a.id+'" title="카드 이미지 '+(a.img ? '바꾸기' : '넣기')+'">🖼</button>'+
         (a.img ? '<button class="accimgdel" data-id="'+a.id+'" title="이미지 지우기">🧹</button>' : '')+
         '<button class="accedit" data-id="'+a.id+'" title="이름 변경">✏️</button>'+
         '<button class="accgoal" data-id="'+a.id+'" title="실적 목표 설정">🎯</button>'+
         '<button class="accdel" data-id="'+a.id+'">×</button></div>';
     }).join("");
+    box.querySelectorAll(".acccolor").forEach(function(btn){
+      btn.addEventListener("click", function(){
+        accColorTarget = (accColorTarget === btn.dataset.id) ? "" : btn.dataset.id;
+        renderAccColorPanel();
+      });
+    });
+    renderAccColorPanel();
     box.querySelectorAll(".accimg").forEach(function(btn){
       btn.addEventListener("click", function(){
         accImgTarget = btn.dataset.id;
@@ -3852,15 +3897,15 @@ function renderBillBox(){
   });
 }
 
+var accBoxOpen = null;
 function renderAccBoxCollapse(){
   var head = document.getElementById("accBoxHead");
   var body = document.getElementById("accBoxBody");
-  var open;
-  try{ open = localStorage.getItem(ACCBOX_KEY); }catch(e){ open = null; }
-  // 처음 세팅(카드 0개)일 땐 펼쳐서 보여줌
-  var isOpen = open === null ? state.accounts.length === 0 : open === "1";
+  // 한 번 세팅하고 나면 잘 안 쓰니까 기본은 숨김. 카드가 0개일 때만 펼쳐서 보여줌(펼침 상태는 저장하지 않음)
+  var isOpen = accBoxOpen === null ? state.accounts.length === 0 : accBoxOpen;
   body.style.display = isOpen ? "block" : "none";
   head.classList.toggle("open", isOpen);
+  document.getElementById("accBox").classList.toggle("quiet", !isOpen);
 }
 
 /* 카드별 소비금액 막대의 눈금: 0~30만, 30~50만, 50~100만, 100만~ 을 같은 폭으로 그림.
@@ -3931,7 +3976,7 @@ function renderCardTab(){
     }
     return { id:a.id, name:a.name, total:b.total, fixed:b.fixed, variable:b.total-b.fixed,
       hasBill: useBills && Number((a.bills||{})[billMk]) > 0, off:!!a.off, img:a.img||"", goal:goal, goalSpent:goalSpent,
-      txs: txsBy[a.id].slice().sort(byDate), color: (a.img && a.imgColor) ? a.imgColor : accTileColor(a.id) };
+      txs: txsBy[a.id].slice().sort(byDate), color: a.color ? a.color : ((a.img && a.imgColor) ? a.imgColor : accTileColor(a.id)) };
   });
   if(noAccTxs.length){
     var nt = 0, nf = 0;
@@ -6685,9 +6730,10 @@ function wireEvents(){
   document.getElementById("accBoxHead").addEventListener("click", function(){
     var body = document.getElementById("accBoxBody");
     var nowOpen = body.style.display === "none";
+    accBoxOpen = nowOpen;
     body.style.display = nowOpen ? "block" : "none";
     document.getElementById("accBoxHead").classList.toggle("open", nowOpen);
-    try{ localStorage.setItem(ACCBOX_KEY, nowOpen ? "1" : "0"); }catch(e){}
+    document.getElementById("accBox").classList.toggle("quiet", !nowOpen);
   });
 
   document.getElementById("accAddBtn").addEventListener("click", function(){
