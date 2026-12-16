@@ -305,10 +305,17 @@ table.bprev tr.hdr td{color:var(--text-dim);background:var(--card-2);}
 
 /* ---- Account chips (card tab) ---- */
 .accchip.off{opacity:.55;}
+.accchip .accimg,.accchip .accimgdel{
+  width:18px;height:18px;border-radius:50%;background:var(--primary-dim);border:none;
+  font-size:10px;display:flex;align-items:center;justify-content:center;padding:0;
+}
 .accchip .accoff{
   width:18px;height:18px;border-radius:50%;background:var(--primary-dim);border:none;
   font-size:10px;display:flex;align-items:center;justify-content:center;padding:0;
 }
+.cs-thumb{position:absolute;right:16px;top:44px;height:46px;width:auto;max-width:64px;object-fit:contain;border-radius:5px;box-shadow:0 5px 10px rgba(0,0,0,.25),0 0 0 1px rgba(0,0,0,.08);pointer-events:none;-webkit-user-drag:none;z-index:1;}
+.cs-tile.has-art{background:linear-gradient(135deg,color-mix(in srgb,var(--c) 9%,var(--card)) 0%,var(--card) 70%);}
+.cs-art{height:26px;width:auto;max-width:40px;object-fit:contain;vertical-align:middle;margin-right:8px;border-radius:4px;box-shadow:0 2px 5px rgba(0,0,0,.2),0 0 0 1px rgba(0,0,0,.08);}
 .accoffbadge{font-size:10.5px;font-weight:800;color:var(--text-dim);}
 .acclist{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;}
 .accchip{
@@ -555,7 +562,7 @@ table.plantable .plan-rowtag{font-size:9.5px;color:var(--primary);background:var
 .typetoggle button.active[data-owner]{background:var(--primary-dim);color:var(--primary);border-color:var(--primary);}
 .catpickrow{display:flex;gap:8px;}
 /* 카드별 지출 타일 */
-.cs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;grid-auto-rows:1fr;}
+.cs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;grid-auto-rows:1fr;}
 .cs-tile{position:relative;overflow:hidden;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--border);border-radius:18px;padding:16px 16px 14px;cursor:pointer;box-shadow:0 1px 2px rgba(20,24,60,.04),0 6px 16px rgba(20,24,60,.05);transition:box-shadow .15s,border-color .15s;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;}
 .cs-tile:before{content:"";position:absolute;left:0;top:0;right:0;height:5px;background:var(--c);}
 .cs-tile.on{border-color:var(--c);box-shadow:0 0 0 2px var(--c),0 10px 24px rgba(20,24,60,.12);}
@@ -1081,6 +1088,7 @@ table.bprev tr.hdr td{background:var(--card-2);}
           </div>
           <div id="accBoxBody" style="display:none;padding-top:12px;">
             <div class="acclist" id="accList"></div>
+            <input type="file" accept="image/*" id="accImgInput" style="display:none">
             <div class="accaddrow">
               <input type="text" id="accNewInput" placeholder="카드 또는 계좌 이름 입력">
               <button id="accAddBtn">추가</button>
@@ -2337,6 +2345,8 @@ function loadState(){
       a.goalAmount = Number(a.goalAmount) || 0;
       a.includeFixed = a.includeFixed !== false;
       a.off = a.off === true;
+      a.img = (typeof a.img === "string" && a.img.indexOf("data:image/") === 0) ? a.img : "";
+      a.imgColor = (a.img && /^#[0-9a-fA-F]{6}$/.test(a.imgColor || "")) ? a.imgColor : "";
       a.excludeCats = Array.isArray(a.excludeCats) ? a.excludeCats.filter(function(x){ return typeof x === "string" && x; }) : [];
       a.excludeWords = Array.isArray(a.excludeWords) ? a.excludeWords.filter(function(x){ return typeof x === "string" && x.trim(); }) : [];
       a.bills = (a.bills && typeof a.bills === "object") ? a.bills : {};
@@ -3661,7 +3671,62 @@ function renameAccount(id){
   render();
 }
 
+/* 카드 이미지: 고른 사진을 작게 줄여서(긴 변 240px, JPEG) 카드/계좌에 저장 — 동기화되는 데이터가 커지지 않게 */
+var accImgTarget = null;
+/* 이미지에서 대표 색 하나 뽑기: 채도가 높은 픽셀일수록 가중치를 줘서, 배경 흰색/회색보다 카드 색이 나오게 */
+function dominantColor(canvas){
+  try{
+    var n = 24, t = document.createElement("canvas"); t.width = n; t.height = n;
+    var x = t.getContext("2d"); x.drawImage(canvas, 0, 0, n, n);
+    var d = x.getImageData(0, 0, n, n).data, r = 0, g = 0, b = 0, wsum = 0;
+    for(var i = 0; i < d.length; i += 4){
+      var mx = Math.max(d[i], d[i+1], d[i+2]), mn = Math.min(d[i], d[i+1], d[i+2]);
+      var sat = mx ? (mx - mn) / mx : 0, w = sat * sat * (mx > 40 ? 1 : 0.1);
+      r += d[i]*w; g += d[i+1]*w; b += d[i+2]*w; wsum += w;
+    }
+    if(wsum < 0.5) return "";            // 거의 무채색(회색 카드 등)이면 색을 입히지 않음
+    var hex = function(v){ v = Math.max(0, Math.min(255, Math.round(v / wsum))); return (v < 16 ? "0" : "") + v.toString(16); };
+    return "#" + hex(r) + hex(g) + hex(b);
+  }catch(e){ return ""; }
+}
+function resizeImageFile(file, maxSide, cb){
+  var reader = new FileReader();
+  reader.onload = function(){
+    var im = new Image();
+    im.onload = function(){
+      var k = Math.min(1, maxSide / Math.max(im.width, im.height));
+      var w = Math.max(1, Math.round(im.width * k)), h = Math.max(1, Math.round(im.height * k));
+      var c = document.createElement("canvas"); c.width = w; c.height = h;
+      var ctx = c.getContext("2d");
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(im, 0, 0, w, h);
+      cb(c.toDataURL("image/jpeg", 0.85), dominantColor(c));
+    };
+    im.onerror = function(){ cb("", ""); };
+    im.src = reader.result;
+  };
+  reader.onerror = function(){ cb("", ""); };
+  reader.readAsDataURL(file);
+}
+function bindAccImgInput(){
+  var inp = document.getElementById("accImgInput");
+  if(!inp || inp.dataset.bound) return;
+  inp.dataset.bound = "1";
+  inp.addEventListener("change", function(){
+    var f = inp.files && inp.files[0];
+    var id = accImgTarget; accImgTarget = null;
+    if(!f || !id) return;
+    resizeImageFile(f, 240, function(url, color){
+      var acc = state.accounts.filter(function(a){ return a.id === id; })[0];
+      if(!acc) return;
+      if(!url){ showConfirm("이미지를 불러오지 못했어요", "다른 사진으로 다시 시도해주세요.", null, true); return; }
+      acc.img = url; acc.imgColor = color || ""; saveState(); render();
+    });
+  });
+}
+
 function renderAccList(){
+  bindAccImgInput();
   var box = document.getElementById("accList");
   if(state.accounts.length === 0){
     box.innerHTML = '<div class="empty-state" style="padding:14px 4px;">등록된 카드/계좌가 없어요. 아래에서 추가해보세요.</div>';
@@ -3677,10 +3742,26 @@ function renderAccList(){
       return '<div class="accchip'+(a.off?' off':'')+'" data-id="'+a.id+'"><span class="accname" data-id="'+a.id+'" style="cursor:pointer;" title="이름 변경">'+escapeHtml(a.name)+'</span>'+goalBadge+
         (a.off ? '<span class="accoffbadge">꺼둠</span>' : '')+
         '<button class="accoff" data-id="'+a.id+'" title="'+(a.off ? '다시 켜기' : '잠시 꺼두기 (안 쓰는 동안 숨김)')+'">'+(a.off ? '👁' : '💤')+'</button>'+
+        '<button class="accimg" data-id="'+a.id+'" title="카드 이미지 '+(a.img ? '바꾸기' : '넣기')+'">🖼</button>'+
+        (a.img ? '<button class="accimgdel" data-id="'+a.id+'" title="이미지 지우기">🧹</button>' : '')+
         '<button class="accedit" data-id="'+a.id+'" title="이름 변경">✏️</button>'+
         '<button class="accgoal" data-id="'+a.id+'" title="실적 목표 설정">🎯</button>'+
         '<button class="accdel" data-id="'+a.id+'">×</button></div>';
     }).join("");
+    box.querySelectorAll(".accimg").forEach(function(btn){
+      btn.addEventListener("click", function(){
+        accImgTarget = btn.dataset.id;
+        var inp = document.getElementById("accImgInput");
+        inp.value = ""; inp.click();
+      });
+    });
+    box.querySelectorAll(".accimgdel").forEach(function(btn){
+      btn.addEventListener("click", function(){
+        var acc = state.accounts.filter(function(a){ return a.id === btn.dataset.id; })[0];
+        if(!acc) return;
+        acc.img = ""; acc.imgColor = ""; saveState(); render();
+      });
+    });
     box.querySelectorAll(".accoff").forEach(function(btn){
       btn.addEventListener("click", function(){
         var acc = state.accounts.filter(function(a){ return a.id === btn.dataset.id; })[0];
@@ -3796,7 +3877,7 @@ function goalLabel(v){ return (v % 10000 === 0) ? (v/10000).toLocaleString("ko-K
 
 /* 카드 탭: 선택된 카드 (""=없음, NO_ACC_FILTER=계좌 미지정) */
 var cardSelId = "";
-var cardTabCache = { txs:{}, names:{}, colors:{} };
+var cardTabCache = { txs:{}, names:{}, colors:{}, imgs:{} };
 var CARD_TILE_COLORS = ["#4a4fd6","#2f9fd6","#12955a","#d98a0b","#cc2a2f","#7a4fd8","#0a766a","#c42c6f","#5f6775","#8a5a2b"];
 function accTileColor(id, idx){
   var h = 0, str = String(id||"");
@@ -3846,8 +3927,8 @@ function renderCardTab(){
       });
     }
     return { id:a.id, name:a.name, total:b.total, fixed:b.fixed, variable:b.total-b.fixed,
-      hasBill: useBills && Number((a.bills||{})[billMk]) > 0, off:!!a.off, goal:goal, goalSpent:goalSpent,
-      txs: txsBy[a.id].slice().sort(byDate), color: accTileColor(a.id) };
+      hasBill: useBills && Number((a.bills||{})[billMk]) > 0, off:!!a.off, img:a.img||"", goal:goal, goalSpent:goalSpent,
+      txs: txsBy[a.id].slice().sort(byDate), color: (a.img && a.imgColor) ? a.imgColor : accTileColor(a.id) };
   });
   if(noAccTxs.length){
     var nt = 0, nf = 0;
@@ -3862,8 +3943,8 @@ function renderCardTab(){
   document.getElementById("spendTotal").textContent = won(grandTotal);
   document.getElementById("spendTotalNote").textContent = '홈 "지출"과 같은 기준 (저축 제외'+(settleSum > 0 ? ', n빵 정산분 '+won(settleSum)+' 포함' : '')+')';
 
-  cardTabCache = { txs:{}, names:{}, colors:{} };
-  entries.forEach(function(e){ cardTabCache.txs[e.id] = e.txs; cardTabCache.names[e.id] = e.name; cardTabCache.colors[e.id] = e.color; });
+  cardTabCache = { txs:{}, names:{}, colors:{}, imgs:{} };
+  entries.forEach(function(e){ cardTabCache.txs[e.id] = e.txs; cardTabCache.names[e.id] = e.name; cardTabCache.colors[e.id] = e.color; cardTabCache.imgs[e.id] = e.img || ""; });
   if(cardSelId && !cardTabCache.txs[cardSelId]) cardSelId = "";
 
   var grid = document.getElementById("cardTiles");
@@ -3893,8 +3974,9 @@ function renderCardTab(){
       goalHtml = '<div class="cs-goal"><div class="'+(met?'met':'')+'">실적 '+goalLabel(e.goal)+' · '+(met ? '✓ 채움' : won(e.goal - e.goalSpent)+' 남음')+
         (e.goalSpent !== e.total ? ' <small>(실적 인정 '+won(e.goalSpent)+')</small>' : '')+'</div></div>';
     }
-    return '<div class="cs-tile'+(e.total?'':' zero')+(e.id===cardSelId?' on':'')+(e.fixedPos?' cs-fixedpos':'')+'" data-id="'+e.id+'" style="--c:'+e.color+'">'+
+    return '<div class="cs-tile'+(e.total?'':' zero')+(e.id===cardSelId?' on':'')+(e.fixedPos?' cs-fixedpos':'')+(e.img?' has-art':'')+'" data-id="'+e.id+'" style="--c:'+e.color+'">'+
       '<div class="cs-top"><div class="cs-name"><span class="cs-dot"></span><span class="nm">'+escapeHtml(e.name)+'</span></div><span class="cs-cnt">'+e.txs.length+'건'+(e.off?' · 💤꺼둠':'')+(e.hasBill?' · 카드값 ✓':'')+'</span></div>'+
+      (e.img ? '<img class="cs-thumb" alt="" draggable="false" src="'+e.img+'">' : '')+
       '<div class="cs-total">'+e.total.toLocaleString("ko-KR")+'<small>원</small></div>'+
       (e.total
         ? '<div class="cs-bar"><i class="f" style="width:'+fp+'%"></i><i class="v" style="width:'+(100-fp)+'%"></i></div>'+
@@ -3919,7 +4001,7 @@ function renderCardDetail(){
     return '<div class="cs-sec">'+label+' · '+arr.length+'건 · '+won(sum(arr))+'</div>'+arr.map(function(t){ return txRowHtml(t, {hideFixedTag:true}); }).join("");
   };
   box.innerHTML = '<div class="cs-panel" style="--c:'+cardTabCache.colors[cardSelId]+'">'+
-    '<div class="cs-ph"><div class="cs-pt">'+escapeHtml(cardTabCache.names[cardSelId])+' 소비 내역<span>총 '+list.length+'건 · '+won(sum(list))+'</span></div>'+
+    '<div class="cs-ph"><div class="cs-pt">'+(cardTabCache.imgs[cardSelId] ? '<img class="cs-art" alt="" src="'+cardTabCache.imgs[cardSelId]+'">' : '')+escapeHtml(cardTabCache.names[cardSelId])+' 소비 내역<span>총 '+list.length+'건 · '+won(sum(list))+'</span></div>'+
     '<button type="button" class="cs-close" id="csClose" aria-label="닫기">✕</button></div>'+
     (list.length ? sec("변동비", variable)+sec("고정비", fixed) : '<div class="cs-none">이 기간에 쓴 내역이 없어요.</div>')+'</div>';
   wireTxRowClicks("cardDetail", list);
