@@ -71,7 +71,8 @@
   --owner-w:#c42c6f;
   --owner-s:#12955a;
   --owner-both:#7a4fd8;
-  --owner-ink-h:#fff; --owner-ink-w:#fff; --owner-ink-s:#fff; --owner-ink-both:#fff;
+  --owner-g:#5f6b7c;
+  --owner-ink-h:#fff; --owner-ink-w:#fff; --owner-ink-s:#fff; --owner-ink-both:#fff; --owner-ink-g:#fff;
   /* 반경 */
   --r-xs:6px; --r-sm:8px; --r-md:12px; --r-lg:16px; --r-xl:22px;
   --radius:var(--r-lg);
@@ -98,7 +99,7 @@
     --fixed:#f0a249; --fixed-dim:rgba(240,162,73,.14);
     --other:#5ebcf3; --good:#4cc781; --good-dim:rgba(76,199,129,.14);
     --warn-dim:rgba(236,200,100,.10); --warn-dim2:rgba(236,200,100,.06); --warn-line:rgba(236,200,100,.35);
-    --owner-h:#3f73e0; --owner-w:#c8467f; --owner-s:#2a9d66; --owner-both:#7655d0;
+    --owner-h:#3f73e0; --owner-w:#c8467f; --owner-s:#2a9d66; --owner-both:#7655d0; --owner-g:#8b95a7;
     --shadow-1:none; --shadow-2:0 10px 30px rgba(0,0,0,.5); --shadow-fab:0 10px 24px rgba(0,0,0,.5);
   }
 }
@@ -115,7 +116,7 @@
   --fixed:#f0a249; --fixed-dim:rgba(240,162,73,.14);
   --other:#5ebcf3; --good:#4cc781; --good-dim:rgba(76,199,129,.14);
   --warn-dim:rgba(236,200,100,.10); --warn-dim2:rgba(236,200,100,.06); --warn-line:rgba(236,200,100,.35);
-  --owner-h:#3f73e0; --owner-w:#c8467f; --owner-s:#2a9d66; --owner-both:#7655d0;
+  --owner-h:#3f73e0; --owner-w:#c8467f; --owner-s:#2a9d66; --owner-both:#7655d0; --owner-g:#8b95a7;
   --shadow-1:none; --shadow-2:0 10px 30px rgba(0,0,0,.5); --shadow-fab:0 10px 24px rgba(0,0,0,.5);
 }
 
@@ -528,7 +529,7 @@ table.plantable .plan-rowtag{font-size:9.5px;color:var(--primary);background:var
 .caldnum.sun,.caldnum.hol{color:var(--expense);}
 .caldnum.sat{color:var(--income);}
 .evbar{font-size:10px;line-height:1.4;border-radius:4px;padding:1px 4px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff;}
-.evbar.h{background:var(--owner-h);color:var(--owner-ink-h);} .evbar.w{background:var(--owner-w);color:var(--owner-ink-w);} .evbar.s{background:var(--owner-s);color:var(--owner-ink-s);} .evbar.both{background:var(--owner-both);color:var(--owner-ink-both);}
+.evbar.h{background:var(--owner-h);color:var(--owner-ink-h);} .evbar.w{background:var(--owner-w);color:var(--owner-ink-w);} .evbar.s{background:var(--owner-s);color:var(--owner-ink-s);} .evbar.both{background:var(--owner-both);color:var(--owner-ink-both);} .evbar.g{background:var(--owner-g);color:var(--owner-ink-g);}
 .evmore{font-size:10px;color:var(--text-dim);padding-left:3px;}
 .calamt{font-size:10px;font-weight:700;line-height:1.45;text-align:right;padding-right:2px;white-space:nowrap;overflow:hidden;}
 .calamt.inc{color:var(--income);} .calamt.exp{color:var(--expense);} .calamt.sav{color:var(--saving);}
@@ -543,9 +544,9 @@ table.plantable .plan-rowtag{font-size:9.5px;color:var(--primary);background:var
 .evrow.dragging{opacity:.4;background:var(--primary-dim);}
 .grip{flex:0 0 auto;width:24px;align-self:stretch;display:flex;align-items:center;justify-content:center;color:var(--text-faint);font-size:14px;letter-spacing:-2px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;}
 .evdot{flex:0 0 auto;width:9px;height:9px;border-radius:50%;}
-.evdot.h{background:var(--owner-h);} .evdot.w{background:var(--owner-w);} .evdot.s{background:var(--owner-s);} .evdot.both{background:var(--owner-both);}
+.evdot.h{background:var(--owner-h);} .evdot.w{background:var(--owner-w);} .evdot.s{background:var(--owner-s);} .evdot.both{background:var(--owner-both);} .evdot.g{background:var(--owner-g);}
 .ownerdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px;}
-.ownerdot.h{background:var(--owner-h);} .ownerdot.w{background:var(--owner-w);} .ownerdot.s{background:var(--owner-s);} .ownerdot.both{background:var(--owner-both);}
+.ownerdot.h{background:var(--owner-h);} .ownerdot.w{background:var(--owner-w);} .ownerdot.s{background:var(--owner-s);} .ownerdot.both{background:var(--owner-both);} .ownerdot.g{background:var(--owner-g);}
 #evOwnerToggle{gap:6px;} #evOwnerToggle button{padding:10px 4px;}
 .ownercolorlist{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:8px;}
 .ownercolor{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--card-2);cursor:pointer;font-size:13.5px;font-weight:700;color:var(--text);margin:0;}
@@ -1594,6 +1595,7 @@ table.bprev tr.hdr td{background:var(--card-2);}
         <button type="button" data-owner="w"><span class="ownerdot w"></span>현정</button>
         <button type="button" data-owner="s"><span class="ownerdot s"></span>솔빈</button>
         <button type="button" data-owner="both"><span class="ownerdot both"></span>가족</button>
+        <button type="button" data-owner="g"><span class="ownerdot g"></span>일반</button>
       </div>
     </div>
     <div class="field">
@@ -1788,8 +1790,8 @@ var DEVICE_ID = (function(){
   }catch(e){ return "tmp"+Math.random().toString(36).slice(2,8); }
 })();
 
-var OWNER_KEYS = ["h","w","s","both"];
-var OWNER_LABELS = { h:"시환", w:"현정", s:"솔빈", both:"가족" };
+var OWNER_KEYS = ["h","w","s","both","g"];
+var OWNER_LABELS = { h:"시환", w:"현정", s:"솔빈", both:"가족", g:"일반" };
 function normalizeOwnerColors(oc){
   var out = {};
   if(oc && typeof oc === "object" && !Array.isArray(oc)){
