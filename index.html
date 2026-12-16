@@ -3684,7 +3684,7 @@ function dominantColor(canvas){
       var sat = mx ? (mx - mn) / mx : 0, w = sat * sat * (mx > 40 ? 1 : 0.1);
       r += d[i]*w; g += d[i+1]*w; b += d[i+2]*w; wsum += w;
     }
-    if(wsum < 0.5) return "";            // 거의 무채색(회색 카드 등)이면 색을 입히지 않음
+    if(wsum / (n*n) < 0.08) return "";   // 채도 높은 면적이 작으면(회색·흰색 카드, 작은 로고만 색깔) 색을 입히지 않음
     var hex = function(v){ v = Math.max(0, Math.min(255, Math.round(v / wsum))); return (v < 16 ? "0" : "") + v.toString(16); };
     return "#" + hex(r) + hex(g) + hex(b);
   }catch(e){ return ""; }
