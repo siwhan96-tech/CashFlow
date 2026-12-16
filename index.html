@@ -579,6 +579,13 @@ table.plantable .plan-rowtag{font-size:9.5px;color:var(--primary);background:var
 .hsec-bar button.eye{font-size:12px;padding:0 10px;font-weight:700;}
 .hsec-banner{margin:0 0 12px;padding:10px 12px;background:var(--card);border:1px dashed var(--primary);border-radius:12px;font-size:12.5px;color:var(--text-dim);display:flex;gap:10px;align-items:center;justify-content:space-between;}
 .hsec-banner button{border:none;background:var(--primary);color:var(--on-primary,#fff);border-radius:9px;padding:7px 14px;font-weight:800;font-size:12.5px;cursor:pointer;}
+/* 카드 탭 최상단: 전체지출 / 고정비 / 변동비 탭 */
+.cs-tabs{display:flex;gap:8px;margin-bottom:6px;}
+.cs-tabs button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:9px 11px;border:1.5px solid var(--border);border-radius:13px;background:var(--card-2);color:var(--text);cursor:pointer;text-align:left;}
+.cs-tabs button .l{font-size:11px;font-weight:700;color:var(--text-dim);}
+.cs-tabs button b{font-size:14.5px;font-weight:800;letter-spacing:-.2px;white-space:nowrap;}
+.cs-tabs button.active{background:var(--card);border-color:var(--text);box-shadow:0 2px 8px rgba(20,24,60,.12);}
+.cs-tabs button.active .l{color:var(--text);}
 /* 카드 탭 상단 합계: 작게 */
 #fixedTableBox .totalbar-row{gap:8px;margin-bottom:6px !important;}
 #fixedTableBox .totalbar-row .totalbar{padding:8px 12px;gap:1px;border-radius:12px;}
@@ -1124,13 +1131,10 @@ table.bprev tr.hdr td{background:var(--card-2);}
 
       <div class="tabpanel" id="panel-card" data-tab="card">
         <div class="cardbox" id="fixedTableBox" style="margin-bottom:18px;">
-          <div class="cs-titlerow">
-            <div class="cardtitle" style="margin-bottom:0;">카드별 지출 현황</div>
-            <div class="cs-seg" id="csView"><button type="button" data-v="card" class="active">카드별</button><button type="button" data-v="fixed">고정비</button></div>
-          </div>
-          <div class="totalbar-row" style="margin-bottom:14px;">
-            <div class="totalbar"><div class="tlabel">전체 고정비 합계</div><div class="tval" id="fixedTotal">0원</div></div>
-            <div class="totalbar"><div class="tlabel">전체 지출 합계</div><div class="tval" id="spendTotal">0원</div></div>
+          <div class="cs-tabs" id="csView">
+            <button type="button" data-v="card" class="active"><span class="l">전체 지출</span><b id="spendTotal">0원</b></button>
+            <button type="button" data-v="fixed"><span class="l">고정비</span><b id="fixedTotal">0원</b></button>
+            <button type="button" data-v="var"><span class="l">변동비</span><b id="varTotal">0원</b></button>
           </div>
           <div class="cs-note" id="spendTotalNote"></div>
           <div class="cs-grid" id="cardTiles"></div>
@@ -4048,7 +4052,8 @@ function goalLabel(v){ return (v % 10000 === 0) ? (v/10000).toLocaleString("ko-K
 var cardSelId = "";
 var csView = "card";
 function applyCsView(){
-  var isFixed = csView === "fixed";
+  var isFixed = csView !== "card";
+  if(isFixed && cardTabCache.entries) renderFixedView(cardTabCache.entries);
   ["cardTiles","cardOffNote","cardTilesHint","cardDetail"].forEach(function(id){
     var el = document.getElementById(id); if(el) el.style.display = isFixed ? "none" : "";
   });
@@ -4060,14 +4065,14 @@ function renderFixedView(entries){
   var box = document.getElementById("fixedView"); if(!box) return;
   var all = [], groups = [];
   entries.forEach(function(e){
-    var fx = e.txs.filter(isFixedTx).slice().sort(function(a,b){ return (Number(b.amount)||0) - (Number(a.amount)||0); });
+    var fx = e.txs.filter(function(t){ return csView === "var" ? !isFixedTx(t) : isFixedTx(t); }).slice().sort(function(a,b){ return (Number(b.amount)||0) - (Number(a.amount)||0); });
     if(!fx.length) return;
     all = all.concat(fx);
     groups.push({ e:e, fx:fx, sum: fx.reduce(function(s,t){ return s + (Number(t.amount)||0); }, 0) });
   });
   var total = groups.reduce(function(s,g){ return s + g.sum; }, 0);
-  if(!all.length){ box.innerHTML = '<div class="empty-state">이 기간에 고정비가 없어요.</div>'; return; }
-  box.innerHTML = '<div class="fv-sum"><span>고정비 '+all.length+'건 · 카드 '+groups.length+'개 · 금액 큰 순서</span></div>'+
+  if(!all.length){ box.innerHTML = '<div class="empty-state">이 기간에 '+(csView === "var" ? '변동비' : '고정비')+'가 없어요.</div>'; return; }
+  box.innerHTML = '<div class="fv-sum"><span>'+(csView === "var" ? '변동비' : '고정비')+' '+all.length+'건 · 카드 '+groups.length+'개 · 금액 큰 순서</span></div>'+
     groups.map(function(g){
       return '<div class="fv-grp" style="--c:'+g.e.color+'"><div class="fv-gh"><div class="fv-gn"><i></i>'+escapeHtml(g.e.name)+'<small>'+g.fx.length+'건</small></div><div class="fv-gs">'+won(g.sum)+'</div></div>'+
         g.fx.map(function(t){ return txRowHtml(t, {hideFixedTag:true}); }).join("")+'</div>';
@@ -4142,9 +4147,11 @@ function renderCardTab(){
   var fixedTotal = entries.reduce(function(s,e){ return s + e.fixed; }, 0);
   document.getElementById("fixedTotal").textContent = won(fixedTotal);
   document.getElementById("spendTotal").textContent = won(grandTotal);
+  document.getElementById("varTotal").textContent = won(grandTotal - fixedTotal);
   document.getElementById("spendTotalNote").textContent = '홈 "지출"과 같은 기준 (저축 제외'+(settleSum > 0 ? ', n빵 정산분 '+won(settleSum)+' 포함' : '')+')';
 
   cardTabCache = { txs:{}, names:{}, colors:{}, imgs:{} };
+  cardTabCache.entries = entries;
   entries.forEach(function(e){ cardTabCache.txs[e.id] = e.txs; cardTabCache.names[e.id] = e.name; cardTabCache.colors[e.id] = e.color; cardTabCache.imgs[e.id] = e.img || ""; });
   if(cardSelId && !cardTabCache.txs[cardSelId]) cardSelId = "";
 
