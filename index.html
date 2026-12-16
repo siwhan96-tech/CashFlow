@@ -1135,7 +1135,7 @@ table.bprev tr.hdr td{background:var(--card-2);}
           <div class="cs-note" id="spendTotalNote"></div>
           <div class="cs-grid" id="cardTiles"></div>
           <div class="cs-offnote" id="cardOffNote"></div>
-          <div class="cs-hint" id="cardTilesHint">카드를 누르면 그 카드 바로 밑에 내역이 펼쳐지고, 꾹 누르면 순서를 바꿀 수 있어요.</div>
+          <div class="cs-hint" id="cardTilesHint">카드를 누르면 그 카드 바로 밑에 내역이 펼쳐져요. 지출이 많은 카드부터 위에 보여요.</div>
           <div id="cardDetail"></div>
           <div id="fixedView" style="display:none;"></div>
         </div>
@@ -4134,6 +4134,10 @@ function renderCardTab(){
       txs: noAccTxs.slice().sort(byDate), color:"#a3a9b4", fixedPos:true });
   }
 
+  // 지출 금액이 많은 카드부터 위로 (같으면 카드/계좌 관리의 순서 유지)
+  entries = entries.map(function(e, i){ return { e:e, i:i }; })
+    .sort(function(a, b){ return (b.e.total - a.e.total) || (a.i - b.i); })
+    .map(function(x){ return x.e; });
   var grandTotal = entries.reduce(function(s,e){ return s + e.total; }, 0);
   var fixedTotal = entries.reduce(function(s,e){ return s + e.fixed; }, 0);
   document.getElementById("fixedTotal").textContent = won(fixedTotal);
@@ -4184,7 +4188,14 @@ function renderCardTab(){
         : '<div class="cs-empty">사용 없음</div>')+
       fxHtml+goalHtml+'</div>';
   }).join("");
-  initCardTiles(grid);
+  // 금액순 자동 정렬이라 꾹 눌러 순서 바꾸기는 쓰지 않고, 누르기만 연결(한 번만)
+  if(!grid._csClick){
+    grid._csClick = true;
+    grid.addEventListener("click", function(e){
+      var t = e.target.closest(".cs-tile");
+      if(t) selectCardTile(t.dataset.id);
+    });
+  }
   renderCardDetail();
   renderFixedView(entries);
   applyCsView();
