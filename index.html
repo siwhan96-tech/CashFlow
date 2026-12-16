@@ -566,6 +566,18 @@ table.plantable .plan-rowtag{font-size:9.5px;color:var(--primary);background:var
 .scopehint{font-size:11.5px;color:var(--text-dim);line-height:1.5;}
 .typetoggle button.active[data-owner]{background:var(--primary-dim);color:var(--primary);border-color:var(--primary);}
 .catpickrow{display:flex;gap:8px;}
+/* 홈 화면 정리(순서·숨기기) */
+.home-editlink{text-align:center;margin:14px 0 4px;}
+.home-editlink button{border:none;background:none;color:var(--text-dim);font-size:12px;padding:8px 12px;cursor:pointer;}
+.hsec-hidden{display:none !important;}
+.home-edit .hsec-hidden:not([style*="display: none"]):not([style*="display:none"]){display:block !important;opacity:.4;}
+.hsec-bar{display:flex;align-items:center;gap:6px;margin:0 0 6px;padding:6px 6px 6px 12px;background:var(--primary-dim);border-radius:12px;font-size:12.5px;font-weight:800;color:var(--primary);}
+.hsec-bar .nm{flex:1;min-width:0;}
+.hsec-bar button{flex:none;min-width:34px;height:32px;border:none;border-radius:9px;background:var(--card);color:var(--text);font-size:14px;cursor:pointer;box-shadow:0 1px 2px rgba(20,24,60,.1);}
+.hsec-bar button:disabled{opacity:.3;}
+.hsec-bar button.eye{font-size:12px;padding:0 10px;font-weight:700;}
+.hsec-banner{margin:0 0 12px;padding:10px 12px;background:var(--card);border:1px dashed var(--primary);border-radius:12px;font-size:12.5px;color:var(--text-dim);display:flex;gap:10px;align-items:center;justify-content:space-between;}
+.hsec-banner button{border:none;background:var(--primary);color:var(--on-primary,#fff);border-radius:9px;padding:7px 14px;font-weight:800;font-size:12.5px;cursor:pointer;}
 /* 카드 탭 상단 합계: 작게 */
 #fixedTableBox .totalbar-row{gap:8px;margin-bottom:6px !important;}
 #fixedTableBox .totalbar-row .totalbar{padding:8px 12px;gap:1px;border-radius:12px;}
@@ -1055,7 +1067,7 @@ table.bprev tr.hdr td{background:var(--card-2);}
           <div id="homeGoalList"></div>
         </div>
         <div class="cardbox" id="homeBudgetBox" style="margin-bottom:18px;"></div>
-        <div class="cardbox" style="margin-bottom:18px;">
+        <div class="cardbox" id="homeTrendBox" style="margin-bottom:18px;">
           <div class="cardtitle">최근 6개월 추이</div>
           <div class="chartwrap"><canvas id="trendChart"></canvas></div>
         </div>
@@ -1063,7 +1075,7 @@ table.bprev tr.hdr td{background:var(--card-2);}
           <div class="cardtitle">최근 내역</div>
           <div id="homeRecentList"></div>
         </div>
-        <div class="cardbox" style="margin-bottom:18px;">
+        <div class="cardbox" id="homeLoanBox" style="margin-bottom:18px;">
           <div class="cardtitle">대출 관리</div>
           <div id="loanMiniList"></div>
           <div class="accaddrow" style="margin-top:10px;">
@@ -1071,7 +1083,7 @@ table.bprev tr.hdr td{background:var(--card-2);}
           </div>
         </div>
 
-        <div class="cardbox">
+        <div class="cardbox" id="homePlanBox">
           <div class="cardtitle">자금계획표</div>
           <div class="planrange-row">
             <button class="navbtn" id="planRangePrev">‹</button>
@@ -1084,6 +1096,7 @@ table.bprev tr.hdr td{background:var(--card-2);}
           <div class="empty-state" id="planEmpty" style="display:none;">아직 등록된 항목이 없어요.<br>아래 [+ 항목 추가] 버튼으로 추가해보세요.</div>
           <button class="btn-ghost" id="btnAddPlanItem" style="width:100%;margin-top:10px;">+ 항목 추가</button>
         </div>
+        <div class="home-editlink" id="homeEditLinkRow"><button type="button" id="btnHomeEdit">⚙️ 홈 화면 정리 (순서 · 숨기기)</button></div>
       </div>
 
       <div class="tabpanel" id="panel-category" data-tab="category">
@@ -2337,6 +2350,11 @@ function normalizeBudgets(st){
   var excluded = Array.isArray(b.excluded) ? b.excluded.filter(function(x){ return typeof x === "string" && x; }) : [];
   if(excluded.indexOf(SAVING_CATEGORY) === -1) excluded.push(SAVING_CATEGORY);
   st.budgets = { cats: cats, excluded: excluded, includeFixed: b.includeFixed !== false };
+  var hl = st.homeLayout && typeof st.homeLayout === "object" ? st.homeLayout : {};
+  st.homeLayout = {
+    order: Array.isArray(hl.order) ? hl.order.filter(function(x){ return typeof x === "string"; }) : [],
+    hidden: Array.isArray(hl.hidden) ? hl.hidden.filter(function(x){ return typeof x === "string"; }) : []
+  };
   return st;
 }
 
@@ -3172,6 +3190,89 @@ function renderCalDiaryDay(){
 }
 
 /* ================= HOME TAB ================= */
+var HOME_SECS = [
+  { id:"summary", name:"이번달 요약", el:"homeSummary" },
+  { id:"goal", name:"이번달 카드 실적", el:"homeGoalBox" },
+  { id:"budget", name:"예산", el:"homeBudgetBox" },
+  { id:"trend", name:"최근 6개월 추이", el:"homeTrendBox" },
+  { id:"recent", name:"최근 내역", el:"homeRecentBox" },
+  { id:"loan", name:"대출 관리", el:"homeLoanBox" },
+  { id:"plan", name:"자금계획표", el:"homePlanBox" }
+];
+var homeEditing = false;
+function homeSecDisplayed(el){ return !/display:\s*none/.test(el.getAttribute("style") || ""); }
+function homeOrderIds(){
+  var saved = (state.homeLayout && state.homeLayout.order) || [];
+  var ids = HOME_SECS.map(function(x){ return x.id; });
+  var out = saved.filter(function(id){ return ids.indexOf(id) !== -1; });
+  ids.forEach(function(id){ if(out.indexOf(id) === -1) out.push(id); });
+  return out;
+}
+function moveHomeSec(id, dir){
+  var order = homeOrderIds(), i = order.indexOf(id);
+  var j = i + dir;
+  while(j >= 0 && j < order.length){
+    var sec = HOME_SECS.filter(function(x){ return x.id === order[j]; })[0];
+    var el = document.getElementById(sec.el);
+    if(el && homeSecDisplayed(el)) break;
+    j += dir;
+  }
+  if(j < 0 || j >= order.length) return;
+  order.splice(i, 1); order.splice(j, 0, id);
+  state.homeLayout.order = order;
+  saveState(); applyHomeLayout();
+}
+function toggleHomeSecHidden(id){
+  var h = state.homeLayout.hidden, i = h.indexOf(id);
+  if(i === -1) h.push(id); else h.splice(i, 1);
+  saveState(); applyHomeLayout();
+  if(id === "trend") renderTrendChart();
+}
+function applyHomeLayout(){
+  var panel = document.getElementById("panel-home");
+  if(!panel || !state.homeLayout) return;
+  [].slice.call(panel.querySelectorAll(".hsec-bar,.hsec-banner")).forEach(function(n){ n.remove(); });
+  panel.classList.toggle("home-edit", homeEditing);
+  var order = homeOrderIds(), hidden = state.homeLayout.hidden;
+  var alerts = [document.getElementById("homeStockAlert"), document.getElementById("homeMissingAcc")];
+  var linkRow = document.getElementById("homeEditLinkRow");
+  order.forEach(function(id){
+    var sec = HOME_SECS.filter(function(x){ return x.id === id; })[0];
+    var el = document.getElementById(sec.el);
+    if(!el) return;
+    el.classList.toggle("hsec-hidden", hidden.indexOf(id) !== -1);
+    panel.insertBefore(el, linkRow);
+  });
+  // 알림(재고·입력확인)은 요약 바로 밑에 붙여둠
+  var sumEl = document.getElementById("homeSummary");
+  var ref = sumEl.nextSibling;
+  while(ref && alerts.indexOf(ref) !== -1) ref = ref.nextSibling;
+  alerts.forEach(function(a){ if(a){ panel.insertBefore(a, ref); } });
+  if(homeEditing){
+    var visible = order.map(function(id){ return HOME_SECS.filter(function(x){ return x.id === id; })[0]; })
+      .filter(function(sec){ var el = document.getElementById(sec.el); return el && homeSecDisplayed(el); });
+    visible.forEach(function(sec, idx){
+      var el = document.getElementById(sec.el);
+      var isHid = hidden.indexOf(sec.id) !== -1;
+      var bar = document.createElement("div");
+      bar.className = "hsec-bar";
+      bar.innerHTML = '<span class="nm">'+sec.name+(isHid ? ' · 숨김' : '')+'</span>'+
+        '<button type="button" data-a="up" aria-label="위로"'+(idx === 0 ? ' disabled' : '')+'>▲</button>'+
+        '<button type="button" data-a="down" aria-label="아래로"'+(idx === visible.length-1 ? ' disabled' : '')+'>▼</button>'+
+        '<button type="button" class="eye" data-a="eye">'+(isHid ? '👁 보이기' : '숨기기')+'</button>';
+      bar.querySelector('[data-a=up]').addEventListener("click", function(){ moveHomeSec(sec.id, -1); });
+      bar.querySelector('[data-a=down]').addEventListener("click", function(){ moveHomeSec(sec.id, 1); });
+      bar.querySelector('[data-a=eye]').addEventListener("click", function(){ toggleHomeSecHidden(sec.id); });
+      panel.insertBefore(bar, el);
+    });
+    var banner = document.createElement("div");
+    banner.className = "hsec-banner";
+    banner.innerHTML = '<span>▲▼로 순서를 바꾸고, 안 쓰는 칸은 숨길 수 있어요.</span><button type="button">완료</button>';
+    banner.querySelector("button").addEventListener("click", function(){ homeEditing = false; applyHomeLayout(); });
+    panel.insertBefore(banner, panel.firstChild);
+  }
+  if(linkRow) linkRow.style.display = homeEditing ? "none" : "";
+}
 function renderHome(){
   var list = transactionsInPeriod();
   var tot = periodTotals(list);
@@ -3199,6 +3300,7 @@ function renderHome(){
     recentBox.innerHTML = recent.map(function(t){ return txRowHtml(t); }).join("");
     wireTxRowClicks("homeRecentList", recent);
   }
+  applyHomeLayout();
 }
 
 function renderHomeMissingAcc(list){
@@ -6783,6 +6885,7 @@ function wireEvents(){
   document.getElementById("planRangePrev").addEventListener("click", function(){ shiftPlanRange(-1); });
   document.getElementById("planRangeNext").addEventListener("click", function(){ shiftPlanRange(1); });
 
+  document.getElementById("btnHomeEdit").addEventListener("click", function(){ homeEditing = true; applyHomeLayout(); window.scrollTo({ top:0, behavior:"smooth" }); });
   document.querySelectorAll("#csView button").forEach(function(b){
     b.addEventListener("click", function(){ csView = b.dataset.v; applyCsView(); });
   });
