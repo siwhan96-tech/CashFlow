@@ -306,7 +306,7 @@ table.bprev tr.hdr td{color:var(--text-dim);background:var(--card-2);}
 
 /* ---- Account chips (card tab) ---- */
 .accchip.off{opacity:.55;}
-.accchip .accimg,.accchip .accimgdel,.accchip .acccolor{
+.accchip .accimg,.accchip .acccolor{
   width:18px;height:18px;border-radius:50%;background:var(--primary-dim);border:none;
   font-size:10px;display:flex;align-items:center;justify-content:center;padding:0;
 }
@@ -3913,7 +3913,6 @@ function renderAccList(){
         '<button class="accoff" data-id="'+a.id+'" title="'+(a.off ? '다시 켜기' : '잠시 꺼두기 (안 쓰는 동안 숨김)')+'">'+(a.off ? '👁' : '💤')+'</button>'+
         '<button class="acccolor" data-id="'+a.id+'" title="카드 색상 정하기" style="box-shadow:inset 0 0 0 2px '+(a.color || 'var(--border)')+';">🎨</button>'+
         '<button class="accimg" data-id="'+a.id+'" title="카드 이미지 '+(a.img ? '바꾸기' : '넣기')+'">🖼</button>'+
-        (a.img ? '<button class="accimgdel" data-id="'+a.id+'" title="이미지 지우기">🧹</button>' : '')+
         '<button class="accedit" data-id="'+a.id+'" title="이름 변경">✏️</button>'+
         '<button class="accgoal" data-id="'+a.id+'" title="실적 목표 설정">🎯</button>'+
         '<button class="accdel" data-id="'+a.id+'">×</button></div>';
@@ -3930,13 +3929,6 @@ function renderAccList(){
         accImgTarget = btn.dataset.id;
         var inp = document.getElementById("accImgInput");
         inp.value = ""; inp.click();
-      });
-    });
-    box.querySelectorAll(".accimgdel").forEach(function(btn){
-      btn.addEventListener("click", function(){
-        var acc = state.accounts.filter(function(a){ return a.id === btn.dataset.id; })[0];
-        if(!acc) return;
-        acc.img = ""; acc.imgColor = ""; saveState(); render();
       });
     });
     box.querySelectorAll(".accoff").forEach(function(btn){
