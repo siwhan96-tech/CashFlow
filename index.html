@@ -548,19 +548,52 @@ table.plantable .plan-rowtag{font-size:9.5px;color:var(--primary);background:var
 .scopehint{font-size:11.5px;color:var(--text-dim);line-height:1.5;}
 .typetoggle button.active[data-owner]{background:var(--primary-dim);color:var(--primary);border-color:var(--primary);}
 .catpickrow{display:flex;gap:8px;}
-/* 카드별 고정비 표 */
-.fixedcard-block{margin-bottom:16px;}
-.fixedcard-block:last-child{margin-bottom:0;}
-.fixedcard-name{font-size:13px;font-weight:800;margin-bottom:6px;padding-left:2px;}
-.fixedcard-table{width:100%;border-collapse:collapse;border:1px solid var(--border);border-radius:10px;overflow:hidden;font-size:12.5px;}
-.fixedcard-table td{padding:8px 10px;border-bottom:1px solid var(--border);vertical-align:middle;}
-.fixedcard-table tr:last-of-type td{border-bottom:none;}
-.fixedcard-table .fc-cat{width:1%;white-space:nowrap;}
-.fc-catpill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap;}
-.fixedcard-table .fc-memo{color:var(--text);}
-.fixedcard-table .fc-amt{text-align:right;font-weight:700;white-space:nowrap;}
-.fixedcard-table .fc-subtotal td{background:var(--card-2);font-weight:800;border-top:2px solid var(--border);border-bottom:none;}
-.fixedcard-table .fc-subtotal .fc-amt{color:var(--expense);font-size:13.5px;}
+/* 카드별 지출 타일 */
+.cs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;}
+.cs-tile{position:relative;overflow:hidden;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--border);border-radius:18px;padding:16px 16px 14px;cursor:pointer;box-shadow:0 1px 2px rgba(20,24,60,.04),0 6px 16px rgba(20,24,60,.05);transition:box-shadow .15s,border-color .15s;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;}
+.cs-tile:before{content:"";position:absolute;left:0;top:0;right:0;height:5px;background:var(--c);}
+.cs-tile.on{border-color:var(--c);box-shadow:0 0 0 2px var(--c),0 10px 24px rgba(20,24,60,.12);}
+.cs-tile.zero{opacity:.6;}
+.cs-tile.cs-lift{z-index:30;opacity:.96;box-shadow:0 18px 40px rgba(20,24,60,.28);transition:none;cursor:grabbing;}
+body.cs-dragging{-webkit-user-select:none;user-select:none;cursor:grabbing;}
+.cs-top{display:flex;justify-content:space-between;align-items:center;margin-top:4px;gap:8px;}
+.cs-name{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px;min-width:0;}
+.cs-name span.nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.cs-dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--c);}
+.cs-cnt{flex:none;font-size:11px;color:var(--text-dim);background:var(--card-2);border-radius:999px;padding:3px 8px;}
+.cs-total{font-size:24px;font-weight:800;letter-spacing:-.5px;margin:10px 0;}
+.cs-total small{font-size:14px;font-weight:700;margin-left:2px;color:var(--text-dim);}
+.cs-bar{display:flex;height:8px;border-radius:999px;overflow:hidden;background:var(--track);}
+.cs-bar i{display:block;height:100%;}
+.cs-bar .f{background:var(--fixed);}
+.cs-bar .v{background:var(--c);}
+.cs-legend{display:flex;justify-content:space-between;gap:6px;font-size:11.5px;color:var(--text-dim);margin-top:8px;}
+.cs-legend b{color:var(--text);font-weight:700;}
+.cs-legend .lf:before,.cs-legend .lv:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;}
+.cs-legend .lf:before{background:var(--fixed);}
+.cs-legend .lv:before{background:var(--c);}
+.cs-fx{margin-top:12px;padding-top:10px;border-top:1px dashed var(--border-strong);}
+.cs-fxh{display:flex;justify-content:space-between;font-size:11px;font-weight:800;color:var(--fixed);margin-bottom:6px;}
+.cs-fxr{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--text-dim);padding:2px 0;}
+.cs-fxr span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.cs-fxr b{color:var(--text);font-weight:700;white-space:nowrap;}
+.cs-fxmore{font-size:11px;color:var(--text-faint);padding-top:2px;}
+.cs-goal{margin-top:auto;padding-top:10px;}
+.cs-goal > div{font-size:11.5px;font-weight:700;border-radius:10px;padding:6px 10px;background:var(--fixed-dim);color:var(--fixed);}
+.cs-goal > div.met{background:var(--good-dim);color:var(--good);}
+.cs-goal small{font-weight:500;opacity:.85;}
+.cs-empty{margin-top:12px;font-size:12px;color:var(--text-faint);}
+.cs-hint{font-size:11.5px;color:var(--text-faint);text-align:center;margin-top:12px;}
+.cs-note{font-size:11.5px;color:var(--text-dim);margin:-6px 0 14px 2px;}
+.cs-panel{margin-top:14px;background:var(--card);border:1px solid var(--border);border-top:4px solid var(--c);border-radius:18px;padding:16px;box-shadow:0 6px 16px rgba(20,24,60,.05);animation:csin .2s ease-out;}
+@keyframes csin{from{opacity:0;transform:translateY(-6px);}to{opacity:1;transform:none;}}
+.cs-ph{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;}
+.cs-pt{font-weight:800;font-size:16px;}
+.cs-pt span{font-weight:600;font-size:12px;color:var(--text-dim);margin-left:6px;}
+.cs-close{border:none;background:var(--card-2);color:var(--text-dim);width:28px;height:28px;border-radius:50%;font-size:14px;}
+.cs-sec{font-size:12px;font-weight:800;color:var(--text-dim);margin:14px 0 4px;}
+.cs-none{padding:18px;text-align:center;color:var(--text-faint);font-size:13px;}
+@media (prefers-reduced-motion: reduce){ .cs-panel{animation:none;} }
 .catpickrow select{flex:1;}
 .catpickrow .smallbtn{
   border:1px solid var(--border);background:var(--card);border-radius:10px;padding:0 12px;font-size:12px;font-weight:700;color:var(--primary);
@@ -1023,24 +1056,15 @@ table.bprev tr.hdr td{background:var(--card-2);}
 
       <div class="tabpanel" id="panel-card" data-tab="card">
         <div class="cardbox" id="fixedTableBox" style="margin-bottom:18px;">
-          <div class="cardtitle">카드별 고정비 내역</div>
-          <div class="totalbar" style="margin-bottom:14px;">
-            <div class="tlabel">전체 고정비 합계</div>
-            <div class="tval" id="fixedTotal">0원</div>
+          <div class="cardtitle">카드별 지출 현황</div>
+          <div class="totalbar-row" style="margin-bottom:14px;">
+            <div class="totalbar"><div class="tlabel">전체 고정비 합계</div><div class="tval" id="fixedTotal">0원</div></div>
+            <div class="totalbar"><div class="tlabel">전체 지출 합계</div><div class="tval" id="spendTotal">0원</div></div>
           </div>
-          <div id="fixedCardTables"></div>
-        </div>
-        <div class="cardbox" style="margin-bottom:18px;">
-          <div class="cardtitle">카드별 소비금액</div>
-          <div class="acc-legend-key" id="accLegendKey"></div>
-          <div id="accBreakdown"></div>
-        </div>
-        <div class="cardbox">
-          <div class="filters">
-            <select id="cardAccFilter"><option value="">전체 계좌</option></select>
-            <select id="cardCatFilter"><option value="">전체 카테고리</option></select>
-          </div>
-          <div id="cardList"></div>
+          <div class="cs-note" id="spendTotalNote"></div>
+          <div class="cs-grid" id="cardTiles"></div>
+          <div class="cs-hint" id="cardTilesHint">카드를 누르면 아래에 내역이 보이고, 꾹 누르면 순서를 바꿀 수 있어요.</div>
+          <div id="cardDetail"></div>
         </div>
         <div class="cardbox" style="margin-top:18px;">
           <div class="collapse-head" id="accBoxHead">
@@ -3123,11 +3147,10 @@ function renderHomeMissingAcc(list){
     '<span class="wsub" style="display:block;">카드/계좌가 비어 있는 지출이에요 · 눌러서 모아보기</span></span>'+
     '<span class="wamt">'+won(sum)+'</span><span class="warr">›</span></button>';
   document.getElementById("btnMissingAcc").addEventListener("click", function(){
-    ui.listFilter.card.acc = NO_ACC_FILTER;
-    ui.listFilter.card.cat = "";
+    cardSelId = NO_ACC_FILTER;
     switchTab("card");
-    var el = document.getElementById("cardList");
-    if(el && el.parentNode && el.parentNode.scrollIntoView) el.parentNode.scrollIntoView({ behavior:"smooth", block:"start" });
+    var el = document.getElementById("cardDetail");
+    if(el && el.scrollIntoView) el.scrollIntoView({ behavior:"smooth", block:"start" });
   });
 }
 
@@ -3751,54 +3774,43 @@ function accTierPos(v){
 /* 30만, 50만처럼 만원 단위로 딱 떨어지면 짧게, 아니면 원 단위 그대로 */
 function goalLabel(v){ return (v % 10000 === 0) ? (v/10000).toLocaleString("ko-KR") + "만" : won(v); }
 
+/* 카드 탭: 선택된 카드 (""=없음, NO_ACC_FILTER=계좌 미지정) */
+var cardSelId = "";
+var cardTabCache = { txs:{}, names:{}, colors:{} };
+var CARD_TILE_COLORS = ["#4a4fd6","#2f9fd6","#12955a","#d98a0b","#cc2a2f","#7a4fd8","#0a766a","#c42c6f","#5f6775","#8a5a2b"];
+function accTileColor(id, idx){
+  var h = 0, str = String(id||"");
+  for(var i = 0; i < str.length; i++) h = (h*31 + str.charCodeAt(i)) >>> 0;
+  return CARD_TILE_COLORS[h % CARD_TILE_COLORS.length];
+}
+
 function renderCardTab(){
   renderAccList();
   renderBillGoalSection();
   renderBillBox();
   renderAccBoxCollapse();
 
-  var accSel = document.getElementById("cardAccFilter");
-  var prevAcc = ui.listFilter.card.acc;
-  accSel.innerHTML = '<option value="">전체 계좌</option>' + state.accounts.map(function(a){ return '<option value="'+a.id+'">'+escapeHtml(a.name)+'</option>'; }).join("") +
-    (state.accounts.length ? '<option value="'+NO_ACC_FILTER+'">⚠ 계좌 미지정</option>' : '');
-  if(prevAcc === NO_ACC_FILTER && !state.accounts.length) prevAcc = ui.listFilter.card.acc = "";
-  accSel.value = prevAcc;
-
-  var catSel = document.getElementById("cardCatFilter");
-  fillSelectOptions(catSel, state.categories.expense, true);
-  catSel.value = ui.listFilter.card.cat;
-
   var allExpense = transactionsInPeriod().filter(function(t){ return t.type === "expense"; });
-
-  // account breakdown (only txs assigned to an account) - split into 고정비/변동생활비
-  var byAcc = {};
-  var byAccFixed = {};
   // 저축은 소비가 아니므로 카드/계좌별 합계에서 제외 (홈 '지출'과 같은 기준)
   var spendExpense = allExpense.filter(function(t){ return !isSaving(t); });
-  var noAcc = { total: 0, fixed: 0 };      // 계좌를 지정하지 않은 지출 (현금 등)
+  var byAcc = {}, txsBy = {}, noAccTxs = [];
   var settleSum = 0;
+  state.accounts.forEach(function(a){ byAcc[a.id] = { total:0, fixed:0 }; txsBy[a.id] = []; });
   spendExpense.forEach(function(t){
     var amt = Number(t.amount)||0;
     if(t.settleAmount > 0) settleSum += Number(t.settleAmount)||0;
-    if(!t.account || !state.accounts.some(function(a){ return a.id === t.account; })){   // 비어 있거나 삭제된 계좌
-      noAcc.total += amt;
-      if(isFixedTx(t)) noAcc.fixed += amt;
-      return;
-    }
-    byAcc[t.account] = (byAcc[t.account]||0) + amt;
-    if(isFixedTx(t)){
-      byAccFixed[t.account] = (byAccFixed[t.account]||0) + amt;
-    }
+    var bucket = t.account && byAcc[t.account];
+    if(!bucket){ noAccTxs.push(t); return; }     // 비어 있거나 삭제된 계좌
+    bucket.total += amt;
+    if(isFixedTx(t)) bucket.fixed += amt;
+    txsBy[t.account].push(t);
   });
+  var byDate = function(a,b){ return b.date.localeCompare(a.date) || b.id.localeCompare(a.id); };
+
   var billMk = monthKeyFromDate(ui.viewDate.getFullYear(), ui.viewDate.getMonth());
   var useBills = ui.viewMode !== "all";
-  var anyBill = state.accounts.some(function(a){ return useBills && Number((a.bills||{})[billMk]) > 0; });
-  var accEntries = state.accounts.map(function(a){
-    var total = byAcc[a.id]||0;                    // 자동정산 거래가 이미 합산되어 있어 실제 청구액과 일치함
-    var fixed = byAccFixed[a.id]||0;
-    var variable = total - fixed;
-    var hasBill = useBills && Number((a.bills||{})[billMk]) > 0;
-    // 실적 목표: 보고 있는 달 기준으로, 실적 설정(고정비 포함 여부·제외 항목)을 그대로 적용해 계산
+  var entries = state.accounts.map(function(a){     // 순서 = 사용자가 정한 카드/계좌 순서
+    var b = byAcc[a.id];
     var goal = (ui.viewMode !== "all" && a.goalAmount > 0) ? a.goalAmount : 0;
     var goalSpent = 0;
     if(goal){
@@ -3809,99 +3821,202 @@ function renderCardTab(){
         goalSpent += Number(t.amount)||0;
       });
     }
-    return {name:a.name, total:total, fixed:fixed, variable:variable, hasBill:hasBill, goal:goal, goalSpent:goalSpent};
-  }).sort(function(a,b){ return b.total-a.total; });
-  if(noAcc.total > 0){
-    accEntries.push({name:"계좌 미지정 (현금 등)", total:noAcc.total, fixed:noAcc.fixed, variable:noAcc.total-noAcc.fixed, hasBill:false});
-  }
-  var accGrand = accEntries.reduce(function(s,e){ return s + e.total; }, 0);
-
-  document.getElementById("accLegendKey").innerHTML =
-    '<span><i class="dot fixed"></i>고정비</span><span><i class="dot variable"></i>변동비</span>'+
-    (accEntries.some(function(e){ return e.goal; }) ? '<span><i class="goalkey"></i>실적 목표</span>' : '');
-
-  var accBox = document.getElementById("accBreakdown");
-  if(accEntries.length === 0){
-    accBox.innerHTML = '<div class="empty-state">등록된 카드/계좌가 없어요.</div>';
-  } else {
-    var tickHtml = ACC_TIER_STEPS.slice(1, -1).map(function(v){
-      return '<i class="accbar-tick" style="left:'+accTierPos(v)+'%"></i>';
-    }).join("");
-    var scaleHtml = '<div class="accbar-scale" aria-hidden="true">'+
-      ACC_TIER_STEPS.slice(0, -1).map(function(v){ return '<span style="left:'+accTierPos(v)+'%">'+(v ? goalLabel(v) : '0원')+'</span>'; }).join("")+
-      '<span style="left:'+(accTierPos(ACC_TIER_STEPS[ACC_TIER_STEPS.length-2]) + 100)/2+'%">그 이상</span></div>';
-    accBox.innerHTML = scaleHtml + accEntries.map(function(e){
-      var fillPct = accTierPos(e.total);
-      var fixedShare = e.total ? e.fixed/e.total*100 : 0;
-      var fixedPct = Math.round(fixedShare);
-      var varPct = Math.max(0, 100 - fixedPct);
-      var parts = '';
-      if(e.fixed > 0) parts += '<div class="accbar-fill-fixed" style="width:'+fixedShare+'%"></div>';
-      if(e.variable > 0) parts += '<div class="accbar-fill-variable" style="width:'+(100-fixedShare)+'%"></div>';
-      var subs = e.total
-        ? '<span>고정비 <b>'+won(e.fixed)+'</b> ('+fixedPct+'%)</span><span>변동비 <b>'+won(e.variable)+'</b> ('+varPct+'%)</span>'
-        : '<span>사용 없음</span>';
-      var goalMarker = '', goalTag = '';
-      if(e.goal){
-        var met = e.goalSpent >= e.goal;
-        goalMarker = '<div class="accbar-goal'+(met?' met':'')+'" style="left:'+accTierPos(e.goal)+'%" title="실적 목표 '+won(e.goal)+'"></div>';
-        goalTag = '<div class="accbar-goaltag'+(met?' met':'')+'">실적 '+goalLabel(e.goal)+' · '+
-          (met ? '✓ 채움' : won(e.goal - e.goalSpent)+' 남음')+
-          (e.goalSpent !== e.total ? ' <small>(실적 인정 '+won(e.goalSpent)+')</small>' : '')+'</div>';
-      }
-      return '<div class="accbar-row'+(e.total ? '' : ' zero')+'"><div class="accbar-top"><span class="nm">'+escapeHtml(e.name)+(e.hasBill?' <span style="font-weight:400;color:var(--text-dim);">✓ 카드값 반영됨</span>':'')+'</span><span>'+won(e.total)+'</span></div>'+
-        '<div class="accbar-trackwrap"><div class="accbar-track tiered">'+
-          '<div class="accbar-fill-wrap" style="width:'+fillPct+'%">'+parts+'</div>'+tickHtml+
-        '</div>'+goalMarker+'</div>'+
-        '<div class="accbar-sub">'+subs+'</div>'+goalTag+
-      '</div>';
-    }).join("") +
-    '<div class="acctotal"><span>합계<small>홈 "지출"과 같은 기준 (저축 제외'+(settleSum > 0 ? ', n빵 정산분 '+won(settleSum)+' 포함' : '')+')</small></span><span>'+won(accGrand)+'</span></div>';
+    return { id:a.id, name:a.name, total:b.total, fixed:b.fixed, variable:b.total-b.fixed,
+      hasBill: useBills && Number((a.bills||{})[billMk]) > 0, goal:goal, goalSpent:goalSpent,
+      txs: txsBy[a.id].slice().sort(byDate), color: accTileColor(a.id) };
+  });
+  if(noAccTxs.length){
+    var nt = 0, nf = 0;
+    noAccTxs.forEach(function(t){ var amt = Number(t.amount)||0; nt += amt; if(isFixedTx(t)) nf += amt; });
+    entries.push({ id:NO_ACC_FILTER, name:"계좌 미지정 (현금 등)", total:nt, fixed:nf, variable:nt-nf, hasBill:false, goal:0, goalSpent:0,
+      txs: noAccTxs.slice().sort(byDate), color:"#a3a9b4", fixedPos:true });
   }
 
-  // 카드별 고정비 표
-  var fixedTxs = spendExpense.filter(function(t){ return isFixedTx(t); });
-  var fixedTotal = fixedTxs.reduce(function(s,t){ return s+(Number(t.amount)||0); }, 0);
+  var grandTotal = entries.reduce(function(s,e){ return s + e.total; }, 0);
+  var fixedTotal = entries.reduce(function(s,e){ return s + e.fixed; }, 0);
   document.getElementById("fixedTotal").textContent = won(fixedTotal);
-  var tbox = document.getElementById("fixedCardTables");
-  if(fixedTxs.length === 0){
-    tbox.innerHTML = '<div class="empty-state">고정비 내역이 없어요.</div>';
-  } else {
-    var groups = {};              // accId(또는 "") -> [tx...]
-    fixedTxs.forEach(function(t){ (groups[t.account||""] = groups[t.account||""] || []).push(t); });
-    var order = state.accounts.filter(function(a){ return groups[a.id]; }).map(function(a){ return {id:a.id, name:a.name}; });
-    if(groups[""]) order.push({id:"", name:"계좌 미지정"});
-    tbox.innerHTML = order.map(function(g){
-      var txs = groups[g.id].slice().sort(function(a,b){ return b.date.localeCompare(a.date) || b.id.localeCompare(a.id); });
-      var sub = txs.reduce(function(s,t){ return s+(Number(t.amount)||0); }, 0);
-      var rows = txs.map(function(t){
-        var col = catDisplayColor(t.category);
-        return '<tr><td class="fc-cat"><span class="fc-catpill" style="background:color-mix(in srgb, '+col+' 15%, transparent);color:color-mix(in srgb, '+col+' 55%, var(--text))">'+escapeHtml(t.category)+'</span></td>'+
-          '<td class="fc-memo">'+escapeHtml(t.memo || t.category)+'</td>'+
-          '<td class="fc-amt">'+won(t.amount)+'</td></tr>';
-      }).join("");
-      return '<div class="fixedcard-block"><div class="fixedcard-name">'+escapeHtml(g.name)+'</div>'+
-        '<table class="fixedcard-table"><tbody>'+rows+
-        '<tr class="fc-subtotal"><td colspan="2">고정비 소계</td><td class="fc-amt">'+won(sub)+'</td></tr>'+
-        '</tbody></table></div>';
-    }).join("");
-  }
+  document.getElementById("spendTotal").textContent = won(grandTotal);
+  document.getElementById("spendTotalNote").textContent = '홈 "지출"과 같은 기준 (저축 제외'+(settleSum > 0 ? ', n빵 정산분 '+won(settleSum)+' 포함' : '')+')';
 
-  // filtered card list
-  var f = ui.listFilter.card;
-  var list = allExpense.filter(function(t){
-    if(f.acc === NO_ACC_FILTER){ if(!isMissingAccount(t)) return false; }
-    else if(f.acc && t.account !== f.acc) return false;
-    if(f.cat && t.category !== f.cat) return false;
-    return true;
-  }).sort(function(a,b){ return b.date.localeCompare(a.date) || b.id.localeCompare(a.id); });
-  var box = document.getElementById("cardList");
-  if(list.length === 0){
-    box.innerHTML = '<div class="empty-state">조건에 맞는 지출 내역이 없어요.</div>';
-  } else {
-    box.innerHTML = list.map(function(t){ return txRowHtml(t); }).join("");
-    wireTxRowClicks("cardList", list);
+  cardTabCache = { txs:{}, names:{}, colors:{} };
+  entries.forEach(function(e){ cardTabCache.txs[e.id] = e.txs; cardTabCache.names[e.id] = e.name; cardTabCache.colors[e.id] = e.color; });
+  if(cardSelId && !cardTabCache.txs[cardSelId]) cardSelId = "";
+
+  var grid = document.getElementById("cardTiles");
+  var hint = document.getElementById("cardTilesHint");
+  if(entries.length === 0){
+    grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">등록된 카드/계좌가 없어요.</div>';
+    hint.style.display = "none";
+    document.getElementById("cardDetail").innerHTML = "";
+    return;
   }
+  hint.style.display = state.accounts.length > 1 ? "" : "none";
+  grid.innerHTML = entries.map(function(e){
+    var fp = e.total ? Math.round(e.fixed/e.total*100) : 0;
+    var fxs = e.txs.filter(isFixedTx);
+    var fxHtml = "";
+    if(fxs.length){
+      var shown = fxs.slice(0, 5);
+      fxHtml = '<div class="cs-fx"><div class="cs-fxh"><span>고정비 '+fxs.length+'건</span><span>'+won(e.fixed)+'</span></div>'+
+        shown.map(function(t){ return '<div class="cs-fxr"><span>'+escapeHtml(t.memo || t.category)+'</span><b>'+won(t.amount)+'</b></div>'; }).join("")+
+        (fxs.length > shown.length ? '<div class="cs-fxmore">외 '+(fxs.length-shown.length)+'건 · 눌러서 보기</div>' : '')+'</div>';
+    }
+    var goalHtml = "";
+    if(e.goal){
+      var met = e.goalSpent >= e.goal;
+      goalHtml = '<div class="cs-goal"><div class="'+(met?'met':'')+'">실적 '+goalLabel(e.goal)+' · '+(met ? '✓ 채움' : won(e.goal - e.goalSpent)+' 남음')+
+        (e.goalSpent !== e.total ? ' <small>(실적 인정 '+won(e.goalSpent)+')</small>' : '')+'</div></div>';
+    }
+    return '<div class="cs-tile'+(e.total?'':' zero')+(e.id===cardSelId?' on':'')+(e.fixedPos?' cs-fixedpos':'')+'" data-id="'+e.id+'" style="--c:'+e.color+'">'+
+      '<div class="cs-top"><div class="cs-name"><span class="cs-dot"></span><span class="nm">'+escapeHtml(e.name)+'</span></div><span class="cs-cnt">'+e.txs.length+'건'+(e.hasBill?' · 카드값 ✓':'')+'</span></div>'+
+      '<div class="cs-total">'+e.total.toLocaleString("ko-KR")+'<small>원</small></div>'+
+      (e.total
+        ? '<div class="cs-bar"><i class="f" style="width:'+fp+'%"></i><i class="v" style="width:'+(100-fp)+'%"></i></div>'+
+          '<div class="cs-legend"><span class="lf">고정 <b>'+won(e.fixed)+'</b></span><span class="lv">변동 <b>'+won(e.variable)+'</b></span></div>'
+        : '<div class="cs-empty">사용 없음</div>')+
+      fxHtml+goalHtml+'</div>';
+  }).join("");
+  initCardTiles(grid);
+  renderCardDetail();
+}
+
+/* 선택한 카드로 쓴 내역: 타일 아래에 변동비/고정비로 나눠서 보여줌 */
+function renderCardDetail(){
+  var box = document.getElementById("cardDetail");
+  if(!box) return;
+  if(!cardSelId || !cardTabCache.txs[cardSelId]){ box.innerHTML = ""; return; }
+  var list = cardTabCache.txs[cardSelId];
+  var fixed = list.filter(isFixedTx), variable = list.filter(function(t){ return !isFixedTx(t); });
+  var sum = function(a){ return a.reduce(function(s,t){ return s + (Number(t.amount)||0); }, 0); };
+  var sec = function(label, arr){
+    if(!arr.length) return "";
+    return '<div class="cs-sec">'+label+' · '+arr.length+'건 · '+won(sum(arr))+'</div>'+arr.map(function(t){ return txRowHtml(t, {hideFixedTag:true}); }).join("");
+  };
+  box.innerHTML = '<div class="cs-panel" style="--c:'+cardTabCache.colors[cardSelId]+'">'+
+    '<div class="cs-ph"><div class="cs-pt">'+escapeHtml(cardTabCache.names[cardSelId])+' 소비 내역<span>총 '+list.length+'건 · '+won(sum(list))+'</span></div>'+
+    '<button type="button" class="cs-close" id="csClose" aria-label="닫기">✕</button></div>'+
+    (list.length ? sec("변동비", variable)+sec("고정비", fixed) : '<div class="cs-none">이 기간에 쓴 내역이 없어요.</div>')+'</div>';
+  wireTxRowClicks("cardDetail", list);
+  document.getElementById("csClose").addEventListener("click", function(){ selectCardTile(""); });
+}
+
+function selectCardTile(id){
+  cardSelId = (cardSelId === id) ? "" : id;
+  document.querySelectorAll("#cardTiles .cs-tile").forEach(function(el){ el.classList.toggle("on", el.dataset.id === cardSelId); });
+  renderCardDetail();
+  if(cardSelId){
+    var d = document.getElementById("cardDetail");
+    if(d && d.scrollIntoView) d.scrollIntoView({ behavior:"smooth", block:"nearest" });
+  }
+}
+
+/* 카드 타일: 탭 = 내역 보기, 꾹 누르기 = 아이폰 홈 화면처럼 들어올려 순서 바꾸기 */
+var cardDrag = null;
+var cardDragJustEnded = 0;
+var cardDragBound = false;
+var CARD_HOLD_MS = 380;
+
+function initCardTiles(grid){
+  grid.addEventListener("click", function(e){
+    if(Date.now() - cardDragJustEnded < 350) return;
+    var t = e.target.closest(".cs-tile");
+    if(t) selectCardTile(t.dataset.id);
+  });
+  grid.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+  grid.addEventListener("pointerdown", function(e){
+    if(e.pointerType === "mouse" && e.button !== 0) return;
+    var tile = e.target.closest(".cs-tile");
+    if(!tile || tile.classList.contains("cs-fixedpos") || state.accounts.length < 2) return;
+    cardDrag = { el:tile, grid:grid, sx:e.clientX, sy:e.clientY, x:e.clientX, y:e.clientY, active:false, lastSwap:0, raf:0 };
+    cardDrag.timer = setTimeout(activateCardDrag, CARD_HOLD_MS);
+  });
+  if(cardDragBound) return;
+  cardDragBound = true;
+  document.addEventListener("pointermove", function(e){
+    var d = cardDrag; if(!d) return;
+    d.x = e.clientX; d.y = e.clientY;
+    if(!d.active){
+      if(Math.hypot(d.x - d.sx, d.y - d.sy) > 10){ clearTimeout(d.timer); cardDrag = null; }   // 스크롤 의도
+      return;
+    }
+    moveCardDrag();
+  });
+  var end = function(){ var d = cardDrag; if(!d) return; clearTimeout(d.timer); if(d.active) finishCardDrag(); else cardDrag = null; };
+  document.addEventListener("pointerup", end);
+  document.addEventListener("pointercancel", end);
+  document.addEventListener("touchmove", function(e){ if(cardDrag && cardDrag.active) e.preventDefault(); }, { passive:false });
+}
+
+function activateCardDrag(){
+  var d = cardDrag; if(!d) return;
+  d.active = true;
+  var r = d.el.getBoundingClientRect();
+  d.gx = d.x - r.left; d.gy = d.y - r.top;
+  d.el.classList.add("cs-lift");
+  document.body.classList.add("cs-dragging");
+  if(navigator.vibrate){ try{ navigator.vibrate(15); }catch(e){} }
+  var tick = function(){
+    if(!cardDrag || !cardDrag.active) return;
+    var se = document.scrollingElement || document.documentElement, vh = window.innerHeight, dy = 0;
+    if(cardDrag.y < 80) dy = -14; else if(cardDrag.y > vh - 80) dy = 14;
+    if(dy){ se.scrollTop += dy; moveCardDrag(); }
+    cardDrag.raf = requestAnimationFrame(tick);
+  };
+  d.raf = requestAnimationFrame(tick);
+  moveCardDrag();
+}
+
+function moveCardDrag(){
+  var d = cardDrag; if(!d || !d.active) return;
+  var el = d.el, grid = d.grid, now = Date.now();
+  if(now - d.lastSwap > 160){
+    el.style.pointerEvents = "none";
+    var over = document.elementFromPoint(d.x, d.y);
+    el.style.pointerEvents = "";
+    var t = over && over.closest ? over.closest(".cs-tile") : null;
+    if(t && t !== el && t.parentNode === grid && !t.classList.contains("cs-fixedpos")){
+      var tr = t.getBoundingClientRect();
+      var inside = d.x > tr.left + tr.width*0.2 && d.x < tr.right - tr.width*0.2 && d.y > tr.top + tr.height*0.2 && d.y < tr.bottom - tr.height*0.2;
+      if(inside){
+        var sibs = [].slice.call(grid.children).filter(function(c){ return c !== el; });
+        var before = sibs.map(function(c){ return c.getBoundingClientRect(); });
+        var kids = [].slice.call(grid.children);
+        if(kids.indexOf(el) < kids.indexOf(t)) grid.insertBefore(el, t.nextSibling); else grid.insertBefore(el, t);
+        sibs.forEach(function(c, i){
+          var a = before[i], b = c.getBoundingClientRect();
+          var dx = a.left - b.left, dy = a.top - b.top;
+          if(!dx && !dy) return;
+          c.style.transition = "none"; c.style.transform = "translate("+dx+"px,"+dy+"px)";
+          c.getBoundingClientRect();
+          c.style.transition = "transform .2s ease"; c.style.transform = "";
+        });
+        d.lastSwap = now;
+      }
+    }
+  }
+  el.style.transform = "none";
+  var r = el.getBoundingClientRect();
+  el.style.transform = "translate("+(d.x - d.gx - r.left)+"px,"+(d.y - d.gy - r.top)+"px) scale(1.03)";
+}
+
+function finishCardDrag(){
+  var d = cardDrag; cardDrag = null;
+  cancelAnimationFrame(d.raf);
+  cardDragJustEnded = Date.now();
+  document.body.classList.remove("cs-dragging");
+  var el = d.el, grid = d.grid;
+  el.classList.remove("cs-lift");
+  el.style.transition = "transform .16s ease";
+  el.style.transform = "";
+  var ids = [].slice.call(grid.querySelectorAll(".cs-tile[data-id]")).map(function(t){ return t.dataset.id; })
+    .filter(function(id){ return id !== NO_ACC_FILTER; });
+  var cur = state.accounts.map(function(a){ return a.id; });
+  if(ids.join("|") === cur.join("|")) return;
+  setTimeout(function(){
+    state.accounts.sort(function(a,b){ return ids.indexOf(a.id) - ids.indexOf(b.id); });
+    saveState();
+    render();
+  }, 170);
 }
 
 function addAccount(name){
@@ -5573,7 +5688,7 @@ function openTxModal(tx, recurringScope){
   document.getElementById("fFixedMode").value = (tx && (tx.fixedMode === "fixed" || tx.fixedMode === "variable")) ? tx.fixedMode : "";
   refreshFixedModeHint();
   if(defaultType === "expense"){
-    document.getElementById("fAccount").value = tx ? (tx.account||"") : (ui.activeTab === "card" && ui.listFilter.card.acc && ui.listFilter.card.acc !== NO_ACC_FILTER ? ui.listFilter.card.acc : lastUsedAccountId());
+    document.getElementById("fAccount").value = tx ? (tx.account||"") : (ui.activeTab === "card" && cardSelId && cardSelId !== NO_ACC_FILTER ? cardSelId : lastUsedAccountId());
   }
   document.getElementById("btnDeleteTx").style.display = (tx && tx.id) ? "block" : "none";
   var settleField = document.getElementById("fSettleField");
@@ -6460,8 +6575,6 @@ function wireEvents(){
   document.getElementById("categorySearch").addEventListener("input", function(e){
     (ui.catType === "income" ? ui.listFilter.income : ui.listFilter.category).q = e.target.value; render();
   });
-  document.getElementById("cardAccFilter").addEventListener("change", function(e){ ui.listFilter.card.acc = e.target.value; render(); });
-  document.getElementById("cardCatFilter").addEventListener("change", function(e){ ui.listFilter.card.cat = e.target.value; render(); });
 
   [["txOverlay","btnCancelTx"],["loanOverlay","btnCancelLoan"],["settingsOverlay","btnCloseSettings"],["accGoalOverlay","btnCancelAccGoal"],["planItemOverlay","btnCancelPlanItem"],["planCellOverlay","btnCancelPlanCell"],["planEventOverlay","btnCancelPlanEvent"],["eventOverlay","btnCancelEvent"],["billOverlay","btnCloseBill"],["catManageOverlay","btnCloseCatManage"],["renameCatOverlay","btnCancelRenameCat"]].forEach(function(pair){
     document.getElementById(pair[0]).addEventListener("click", function(e){
