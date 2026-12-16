@@ -566,6 +566,26 @@ table.plantable .plan-rowtag{font-size:9.5px;color:var(--primary);background:var
 .scopehint{font-size:11.5px;color:var(--text-dim);line-height:1.5;}
 .typetoggle button.active[data-owner]{background:var(--primary-dim);color:var(--primary);border-color:var(--primary);}
 .catpickrow{display:flex;gap:8px;}
+/* 카드 탭 상단 합계: 작게 */
+#fixedTableBox .totalbar-row{gap:8px;margin-bottom:6px !important;}
+#fixedTableBox .totalbar-row .totalbar{padding:8px 12px;gap:1px;border-radius:12px;}
+#fixedTableBox .totalbar .tlabel{font-size:11px;}
+#fixedTableBox .totalbar-row .totalbar .tval{font-size:15px;}
+#fixedTableBox .cs-note{font-size:10.5px;margin:0 0 12px 2px;}
+/* 카드별 / 고정비 모아보기 전환 */
+.cs-titlerow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;}
+.cs-seg{display:flex;gap:2px;background:var(--card-2);border-radius:999px;padding:3px;flex:none;}
+.cs-seg button{min-height:30px;padding:0 12px;border:0;border-radius:999px;background:transparent;color:var(--text-dim);font-weight:700;font-size:12.5px;cursor:pointer;white-space:nowrap;}
+.cs-seg button.active{background:var(--card);color:var(--text);box-shadow:0 1px 3px rgba(20,24,60,.12);}
+.fv-sum{padding:2px 2px 0;}
+.fv-sum b{font-size:22px;font-weight:800;}
+.fv-sum span{font-size:12px;color:var(--text-dim);}
+.fv-grp{margin-top:12px;background:var(--card);border:1px solid var(--border);border-top:4px solid var(--c);border-radius:18px;padding:14px 16px 8px;box-shadow:0 6px 16px rgba(20,24,60,.05);}
+.fv-gh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:2px;}
+.fv-gn{display:flex;align-items:center;gap:7px;font-weight:800;font-size:14px;}
+.fv-gn i{width:9px;height:9px;border-radius:50%;background:var(--c);display:inline-block;}
+.fv-gn small{font-weight:600;font-size:11.5px;color:var(--text-dim);}
+.fv-gs{font-weight:800;font-size:14px;}
 /* 카드 색상 고르기 */
 .acccp{margin-top:10px;padding:12px;border:1px solid var(--border);border-radius:14px;background:var(--card-2);}
 .acccp-h{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-bottom:10px;}
@@ -1090,7 +1110,10 @@ table.bprev tr.hdr td{background:var(--card-2);}
 
       <div class="tabpanel" id="panel-card" data-tab="card">
         <div class="cardbox" id="fixedTableBox" style="margin-bottom:18px;">
-          <div class="cardtitle">카드별 지출 현황</div>
+          <div class="cs-titlerow">
+            <div class="cardtitle" style="margin-bottom:0;">카드별 지출 현황</div>
+            <div class="cs-seg" id="csView"><button type="button" data-v="card" class="active">카드별</button><button type="button" data-v="fixed">고정비</button></div>
+          </div>
           <div class="totalbar-row" style="margin-bottom:14px;">
             <div class="totalbar"><div class="tlabel">전체 고정비 합계</div><div class="tval" id="fixedTotal">0원</div></div>
             <div class="totalbar"><div class="tlabel">전체 지출 합계</div><div class="tval" id="spendTotal">0원</div></div>
@@ -1100,6 +1123,7 @@ table.bprev tr.hdr td{background:var(--card-2);}
           <div class="cs-offnote" id="cardOffNote"></div>
           <div class="cs-hint" id="cardTilesHint">카드를 누르면 그 카드 바로 밑에 내역이 펼쳐지고, 꾹 누르면 순서를 바꿀 수 있어요.</div>
           <div id="cardDetail"></div>
+          <div id="fixedView" style="display:none;"></div>
         </div>
         <div class="cardbox" id="accBox" style="margin-top:18px;">
           <div class="collapse-head" id="accBoxHead">
@@ -3189,6 +3213,7 @@ function renderHomeMissingAcc(list){
     '<span class="wamt">'+won(sum)+'</span><span class="warr">›</span></button>';
   document.getElementById("btnMissingAcc").addEventListener("click", function(){
     cardSelId = NO_ACC_FILTER;
+    csView = "card";
     switchTab("card");
     var el = document.getElementById("cardDetail");
     if(el && el.scrollIntoView) el.scrollIntoView({ behavior:"smooth", block:"start" });
@@ -3925,6 +3950,34 @@ function goalLabel(v){ return (v % 10000 === 0) ? (v/10000).toLocaleString("ko-K
 
 /* 카드 탭: 선택된 카드 (""=없음, NO_ACC_FILTER=계좌 미지정) */
 var cardSelId = "";
+var csView = "card";
+function applyCsView(){
+  var isFixed = csView === "fixed";
+  ["cardTiles","cardOffNote","cardTilesHint","cardDetail"].forEach(function(id){
+    var el = document.getElementById(id); if(el) el.style.display = isFixed ? "none" : "";
+  });
+  var fv = document.getElementById("fixedView"); if(fv) fv.style.display = isFixed ? "" : "none";
+  document.querySelectorAll("#csView button").forEach(function(b){ b.classList.toggle("active", b.dataset.v === csView); });
+  if(!isFixed) layoutCardGrid();
+}
+function renderFixedView(entries){
+  var box = document.getElementById("fixedView"); if(!box) return;
+  var all = [], groups = [];
+  entries.forEach(function(e){
+    var fx = e.txs.filter(isFixedTx).slice().sort(function(a,b){ return (Number(b.amount)||0) - (Number(a.amount)||0); });
+    if(!fx.length) return;
+    all = all.concat(fx);
+    groups.push({ e:e, fx:fx, sum: fx.reduce(function(s,t){ return s + (Number(t.amount)||0); }, 0) });
+  });
+  var total = groups.reduce(function(s,g){ return s + g.sum; }, 0);
+  if(!all.length){ box.innerHTML = '<div class="empty-state">이 기간에 고정비가 없어요.</div>'; return; }
+  box.innerHTML = '<div class="fv-sum"><span>고정비 '+all.length+'건 · 카드 '+groups.length+'개 · 금액 큰 순서</span></div>'+
+    groups.map(function(g){
+      return '<div class="fv-grp" style="--c:'+g.e.color+'"><div class="fv-gh"><div class="fv-gn"><i></i>'+escapeHtml(g.e.name)+'<small>'+g.fx.length+'건</small></div><div class="fv-gs">'+won(g.sum)+'</div></div>'+
+        g.fx.map(function(t){ return txRowHtml(t, {hideFixedTag:true}); }).join("")+'</div>';
+    }).join("");
+  wireTxRowClicks("fixedView", all);
+}
 var cardTabCache = { txs:{}, names:{}, colors:{}, imgs:{} };
 var CARD_TILE_COLORS = ["#4a4fd6","#2f9fd6","#12955a","#d98a0b","#cc2a2f","#7a4fd8","#0a766a","#c42c6f","#5f6775","#8a5a2b"];
 function accTileColor(id, idx){
@@ -4004,6 +4057,7 @@ function renderCardTab(){
     hint.style.display = "none";
     parkCardDetail();
     document.getElementById("cardDetail").innerHTML = "";
+    var fvE = document.getElementById("fixedView"); if(fvE) fvE.innerHTML = "";
     return;
   }
   parkCardDetail();
@@ -4036,6 +4090,8 @@ function renderCardTab(){
   }).join("");
   initCardTiles(grid);
   renderCardDetail();
+  renderFixedView(entries);
+  applyCsView();
 }
 
 /* 선택한 카드 바로 아래(같은 줄의 마지막 타일 뒤)에 내역을 펼치기 위한 배치 도우미 */
@@ -6727,6 +6783,9 @@ function wireEvents(){
   document.getElementById("planRangePrev").addEventListener("click", function(){ shiftPlanRange(-1); });
   document.getElementById("planRangeNext").addEventListener("click", function(){ shiftPlanRange(1); });
 
+  document.querySelectorAll("#csView button").forEach(function(b){
+    b.addEventListener("click", function(){ csView = b.dataset.v; applyCsView(); });
+  });
   document.getElementById("accBoxHead").addEventListener("click", function(){
     var body = document.getElementById("accBoxBody");
     var nowOpen = body.style.display === "none";
