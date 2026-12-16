@@ -571,6 +571,7 @@ table.plantable .plan-rowtag{font-size:9.5px;color:var(--primary);background:var
 .home-editlink{text-align:center;margin:14px 0 4px;}
 .home-editlink button{border:none;background:none;color:var(--text-dim);font-size:12px;padding:8px 12px;cursor:pointer;}
 .hsec-hidden{display:none !important;}
+#homeGoalBox{display:none !important;}
 .home-edit .hsec-hidden:not([style*="display: none"]):not([style*="display:none"]){display:block !important;opacity:.4;}
 .hsec-bar{display:flex;align-items:center;gap:6px;margin:0 0 6px;padding:6px 6px 6px 12px;background:var(--primary-dim);border-radius:12px;font-size:12.5px;font-weight:800;color:var(--primary);}
 .hsec-bar .nm{flex:1;min-width:0;}
@@ -635,6 +636,13 @@ body.cs-dragging{-webkit-user-select:none;user-select:none;cursor:grabbing;}
 .cs-cnt{flex:none;font-size:11px;color:var(--text-dim);background:var(--card-2);border-radius:999px;padding:3px 8px;}
 .cs-total{font-size:24px;font-weight:800;letter-spacing:-.5px;margin:10px 0;}
 .cs-total small{font-size:14px;font-weight:700;margin-left:2px;color:var(--text-dim);}
+.cs-barwrap{position:relative;}
+.cs-barwrap.hasgoal{padding-top:16px;}
+.cs-gtick{position:absolute;top:10px;bottom:-3px;width:2px;margin-left:-1px;background:var(--text);border-radius:1px;z-index:2;}
+.cs-glabel{position:absolute;top:-1px;font-size:10.5px;font-weight:800;line-height:1;color:var(--text);white-space:nowrap;transform:translateX(-50%);}
+.cs-glabel.met{color:var(--good);}
+.cs-glabel.l{transform:translateX(0);}
+.cs-glabel.r{transform:translateX(-100%);}
 .cs-bar{display:flex;height:8px;border-radius:999px;overflow:hidden;background:var(--track);}
 .cs-bar i{display:block;height:100%;}
 .cs-bar .f{background:var(--text);}
@@ -3198,7 +3206,6 @@ function renderCalDiaryDay(){
 /* ================= HOME TAB ================= */
 var HOME_SECS = [
   { id:"summary", name:"이번달 요약", el:"homeSummary" },
-  { id:"goal", name:"이번달 카드 실적", el:"homeGoalBox" },
   { id:"budget", name:"예산", el:"homeBudgetBox" },
   { id:"trend", name:"최근 6개월 추이", el:"homeTrendBox" },
   { id:"recent", name:"최근 내역", el:"homeRecentBox" },
@@ -3291,7 +3298,6 @@ function renderHome(){
   animateSummaryNumbers();
 
   renderHomeMissingAcc(list);
-  renderHomeGoalBox();
   renderHomeBudgetBox();
   renderTrendChart();
   renderLoanTab();   // 대출 관리 + 자금계획표 (홈 최하단)
@@ -4046,6 +4052,15 @@ function accTierPos(v){
   return 100;
 }
 /* 30만, 50만처럼 만원 단위로 딱 떨어지면 짧게, 아니면 원 단위 그대로 */
+function goalBarHtml(e, fp){
+  if(!e.goal) return '<div class="cs-bar"><i class="f" style="width:'+fp+'%"></i><i class="v" style="width:'+(100-fp)+'%"></i></div>';
+  var scale = Math.max(e.total, e.goal), fill = e.total / scale * 100, pos = e.goal / scale * 100;
+  var met = e.goalSpent >= e.goal;
+  var al = pos < 18 ? " l" : (pos > 82 ? " r" : "");
+  return '<div class="cs-barwrap hasgoal"><div class="cs-bar"><i class="f" style="width:'+(fill*fp/100)+'%"></i><i class="v" style="width:'+(fill*(100-fp)/100)+'%"></i></div>'+
+    '<div class="cs-gtick" style="left:'+pos+'%"></div>'+
+    '<div class="cs-glabel'+(met ? " met" : "")+al+'" style="left:'+pos+'%">'+(met ? "✓ " : "")+'실적 '+goalLabel(e.goal)+'</div></div>';
+}
 function goalLabel(v){ return (v % 10000 === 0) ? (v/10000).toLocaleString("ko-KR") + "만" : won(v); }
 
 /* 카드 탭: 선택된 카드 (""=없음, NO_ACC_FILTER=계좌 미지정) */
@@ -4190,7 +4205,7 @@ function renderCardTab(){
       (e.img ? '<img class="cs-thumb" alt="" draggable="false" src="'+e.img+'">' : '')+
       '<div class="cs-total">'+e.total.toLocaleString("ko-KR")+'<small>원</small></div>'+
       (e.total
-        ? '<div class="cs-bar"><i class="f" style="width:'+fp+'%"></i><i class="v" style="width:'+(100-fp)+'%"></i></div>'+
+        ? goalBarHtml(e, fp)+
           '<div class="cs-legend"><span class="lf">고정 <b>'+won(e.fixed)+'</b></span><span class="lv">변동 <b>'+won(e.variable)+'</b></span></div>'
         : '<div class="cs-empty">사용 없음</div>')+
       fxHtml+goalHtml+'</div>';
