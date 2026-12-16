@@ -892,7 +892,10 @@ table.bprev tr.hdr td{background:var(--card-2);}
 /* 달력 */
 .calcell{background:var(--card-2);border-radius:var(--r-sm);}
 .calcell.today{background:var(--primary-dim);}
-.calcell.today .caldnum{color:var(--primary);}
+.calcell{position:relative;}
+.calcell.today{background:var(--primary-dim);border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary);}
+.calcell.today .caldnum{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 4px;border-radius:999px;background:var(--primary);color:#fff;font-weight:800;box-shadow:0 0 0 3px var(--primary-ring);}
+.calcell.today > .caldnum{display:flex;width:24px;height:24px;margin:1px auto 4px;}
 .evrow{background:var(--card-2);border-radius:var(--r-md);}
 
 /* 플로팅 버튼 / 하단 탭 */
