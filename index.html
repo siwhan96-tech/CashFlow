@@ -304,6 +304,12 @@ table.bprev tr.hdr td{color:var(--text-dim);background:var(--card-2);}
 .empty-state a{color:var(--primary);font-weight:700;text-decoration:none;}
 
 /* ---- Account chips (card tab) ---- */
+.accchip.off{opacity:.55;}
+.accchip .accoff{
+  width:18px;height:18px;border-radius:50%;background:var(--primary-dim);border:none;
+  font-size:10px;display:flex;align-items:center;justify-content:center;padding:0;
+}
+.accoffbadge{font-size:10.5px;font-weight:800;color:var(--text-dim);}
 .acclist{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;}
 .accchip{
   display:flex;align-items:center;gap:6px;background:var(--primary-dim);color:var(--primary);
@@ -584,6 +590,7 @@ body.cs-dragging{-webkit-user-select:none;user-select:none;cursor:grabbing;}
 .cs-goal small{font-weight:500;opacity:.85;}
 .cs-empty{margin-top:12px;font-size:12px;color:var(--text-faint);}
 .cs-hint{font-size:11.5px;color:var(--text-faint);text-align:center;margin-top:12px;}
+.cs-offnote{font-size:11.5px;color:var(--text-dim);text-align:center;margin-top:8px;}
 .cs-note{font-size:11.5px;color:var(--text-dim);margin:-6px 0 14px 2px;}
 .cs-panel{margin-top:14px;background:var(--card);border:1px solid var(--border);border-top:4px solid var(--c);border-radius:18px;padding:16px;box-shadow:0 6px 16px rgba(20,24,60,.05);animation:csin .2s ease-out;}
 @keyframes csin{from{opacity:0;transform:translateY(-6px);}to{opacity:1;transform:none;}}
@@ -1063,6 +1070,7 @@ table.bprev tr.hdr td{background:var(--card-2);}
           </div>
           <div class="cs-note" id="spendTotalNote"></div>
           <div class="cs-grid" id="cardTiles"></div>
+          <div class="cs-offnote" id="cardOffNote"></div>
           <div class="cs-hint" id="cardTilesHint">카드를 누르면 아래에 내역이 보이고, 꾹 누르면 순서를 바꿀 수 있어요.</div>
           <div id="cardDetail"></div>
         </div>
@@ -2328,6 +2336,7 @@ function loadState(){
     parsed.accounts.forEach(function(a){
       a.goalAmount = Number(a.goalAmount) || 0;
       a.includeFixed = a.includeFixed !== false;
+      a.off = a.off === true;
       a.excludeCats = Array.isArray(a.excludeCats) ? a.excludeCats.filter(function(x){ return typeof x === "string" && x; }) : [];
       a.excludeWords = Array.isArray(a.excludeWords) ? a.excludeWords.filter(function(x){ return typeof x === "string" && x.trim(); }) : [];
       a.bills = (a.bills && typeof a.bills === "object") ? a.bills : {};
@@ -2560,7 +2569,7 @@ var LASTACC_KEY = "kr_cashflow_last_account";
 function lastUsedAccountId(){
   var id = "";
   try{ id = localStorage.getItem(LASTACC_KEY) || ""; }catch(e){}
-  var exists = function(x){ return !!x && state.accounts.some(function(a){ return a.id === x; }); };
+  var exists = function(x){ return !!x && state.accounts.some(function(a){ return a.id === x && !a.off; }); };
   if(exists(id)) return id;
   for(var i = state.transactions.length - 1; i >= 0; i--){
     var t = state.transactions[i];
@@ -3620,7 +3629,7 @@ function goalRowsHtml(goalAccs){
 
 function renderBillGoalSection(){
   var box = document.getElementById("billGoalSection");
-  var goalAccs = state.accounts.filter(function(a){ return a.goalAmount > 0; });
+  var goalAccs = state.accounts.filter(function(a){ return a.goalAmount > 0 && !a.off; });
   if(goalAccs.length === 0){ box.style.display = "none"; return; }
   box.style.display = "block";
   document.getElementById("billGoalList").innerHTML = goalRowsHtml(goalAccs);
@@ -3628,7 +3637,7 @@ function renderBillGoalSection(){
 
 function renderHomeGoalBox(){
   var box = document.getElementById("homeGoalBox");
-  var goalAccs = state.accounts.filter(function(a){ return a.goalAmount > 0; });
+  var goalAccs = state.accounts.filter(function(a){ return a.goalAmount > 0 && !a.off; });
   if(goalAccs.length === 0){
     box.style.display = "none";
     return;
@@ -3665,11 +3674,22 @@ function renderAccList(){
         var met = spent >= a.goalAmount;
         goalBadge = '<span class="accgoalbadge'+(met?' met':'')+'">'+pct+'%</span>';
       }
-      return '<div class="accchip" data-id="'+a.id+'"><span class="accname" data-id="'+a.id+'" style="cursor:pointer;" title="이름 변경">'+escapeHtml(a.name)+'</span>'+goalBadge+
+      return '<div class="accchip'+(a.off?' off':'')+'" data-id="'+a.id+'"><span class="accname" data-id="'+a.id+'" style="cursor:pointer;" title="이름 변경">'+escapeHtml(a.name)+'</span>'+goalBadge+
+        (a.off ? '<span class="accoffbadge">꺼둠</span>' : '')+
+        '<button class="accoff" data-id="'+a.id+'" title="'+(a.off ? '다시 켜기' : '잠시 꺼두기 (안 쓰는 동안 숨김)')+'">'+(a.off ? '👁' : '💤')+'</button>'+
         '<button class="accedit" data-id="'+a.id+'" title="이름 변경">✏️</button>'+
         '<button class="accgoal" data-id="'+a.id+'" title="실적 목표 설정">🎯</button>'+
         '<button class="accdel" data-id="'+a.id+'">×</button></div>';
     }).join("");
+    box.querySelectorAll(".accoff").forEach(function(btn){
+      btn.addEventListener("click", function(){
+        var acc = state.accounts.filter(function(a){ return a.id === btn.dataset.id; })[0];
+        if(!acc) return;
+        acc.off = !acc.off;
+        if(acc.off && cardSelId === acc.id) cardSelId = "";
+        saveState(); render();
+      });
+    });
     box.querySelectorAll(".accgoal").forEach(function(btn){
       btn.addEventListener("click", function(){ openAccGoalModal(btn.dataset.id); });
     });
@@ -3716,7 +3736,7 @@ function renderBillBox(){
       enteredFixed[t.account] = (enteredFixed[t.account]||0) + (Number(t.amount)||0);
   });
 
-  document.getElementById("billList").innerHTML = state.accounts.map(function(a){
+  document.getElementById("billList").innerHTML = state.accounts.filter(function(a){ return !a.off; }).map(function(a){
     var bill = Number((a.bills||{})[mk]) || 0;
     var ent = entered[a.id]||0;
     var sub = "";
@@ -3809,7 +3829,11 @@ function renderCardTab(){
 
   var billMk = monthKeyFromDate(ui.viewDate.getFullYear(), ui.viewDate.getMonth());
   var useBills = ui.viewMode !== "all";
-  var entries = state.accounts.map(function(a){     // 순서 = 사용자가 정한 카드/계좌 순서
+  var offNames = [];
+  var entries = state.accounts.filter(function(a){
+    if(a.off && !byAcc[a.id].total){ offNames.push(a.name); return false; }   // 꺼둔 카드는 이 기간에 쓴 게 없으면 숨김
+    return true;
+  }).map(function(a){     // 순서 = 사용자가 정한 카드/계좌 순서
     var b = byAcc[a.id];
     var goal = (ui.viewMode !== "all" && a.goalAmount > 0) ? a.goalAmount : 0;
     var goalSpent = 0;
@@ -3822,7 +3846,7 @@ function renderCardTab(){
       });
     }
     return { id:a.id, name:a.name, total:b.total, fixed:b.fixed, variable:b.total-b.fixed,
-      hasBill: useBills && Number((a.bills||{})[billMk]) > 0, goal:goal, goalSpent:goalSpent,
+      hasBill: useBills && Number((a.bills||{})[billMk]) > 0, off:!!a.off, goal:goal, goalSpent:goalSpent,
       txs: txsBy[a.id].slice().sort(byDate), color: accTileColor(a.id) };
   });
   if(noAccTxs.length){
@@ -3844,13 +3868,15 @@ function renderCardTab(){
 
   var grid = document.getElementById("cardTiles");
   var hint = document.getElementById("cardTilesHint");
+  var offNote = document.getElementById("cardOffNote");
+  offNote.textContent = offNames.length ? '💤 꺼둔 카드 '+offNames.length+'개 · '+offNames.join(", ")+' (아래 카드/계좌 관리에서 켤 수 있어요)' : "";
   if(entries.length === 0){
-    grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">등록된 카드/계좌가 없어요.</div>';
+    grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">'+(state.accounts.length ? '켜둔 카드가 없어요. 아래 카드/계좌 관리에서 켜주세요.' : '등록된 카드/계좌가 없어요.')+'</div>';
     hint.style.display = "none";
     document.getElementById("cardDetail").innerHTML = "";
     return;
   }
-  hint.style.display = state.accounts.length > 1 ? "" : "none";
+  hint.style.display = entries.filter(function(e){ return !e.fixedPos; }).length > 1 ? "" : "none";
   grid.innerHTML = entries.map(function(e){
     var fp = e.total ? Math.round(e.fixed/e.total*100) : 0;
     var fxs = e.txs.filter(isFixedTx);
@@ -3868,7 +3894,7 @@ function renderCardTab(){
         (e.goalSpent !== e.total ? ' <small>(실적 인정 '+won(e.goalSpent)+')</small>' : '')+'</div></div>';
     }
     return '<div class="cs-tile'+(e.total?'':' zero')+(e.id===cardSelId?' on':'')+(e.fixedPos?' cs-fixedpos':'')+'" data-id="'+e.id+'" style="--c:'+e.color+'">'+
-      '<div class="cs-top"><div class="cs-name"><span class="cs-dot"></span><span class="nm">'+escapeHtml(e.name)+'</span></div><span class="cs-cnt">'+e.txs.length+'건'+(e.hasBill?' · 카드값 ✓':'')+'</span></div>'+
+      '<div class="cs-top"><div class="cs-name"><span class="cs-dot"></span><span class="nm">'+escapeHtml(e.name)+'</span></div><span class="cs-cnt">'+e.txs.length+'건'+(e.off?' · 💤꺼둠':'')+(e.hasBill?' · 카드값 ✓':'')+'</span></div>'+
       '<div class="cs-total">'+e.total.toLocaleString("ko-KR")+'<small>원</small></div>'+
       (e.total
         ? '<div class="cs-bar"><i class="f" style="width:'+fp+'%"></i><i class="v" style="width:'+(100-fp)+'%"></i></div>'+
@@ -3926,7 +3952,7 @@ function initCardTiles(grid){
   grid.addEventListener("pointerdown", function(e){
     if(e.pointerType === "mouse" && e.button !== 0) return;
     var tile = e.target.closest(".cs-tile");
-    if(!tile || tile.classList.contains("cs-fixedpos") || state.accounts.length < 2) return;
+    if(!tile || tile.classList.contains("cs-fixedpos")) return;
     cardDrag = { el:tile, grid:grid, sx:e.clientX, sy:e.clientY, x:e.clientX, y:e.clientY, active:false, lastSwap:0, raf:0 };
     cardDrag.timer = setTimeout(activateCardDrag, CARD_HOLD_MS);
   });
@@ -4010,10 +4036,13 @@ function finishCardDrag(){
   el.style.transform = "";
   var ids = [].slice.call(grid.querySelectorAll(".cs-tile[data-id]")).map(function(t){ return t.dataset.id; })
     .filter(function(id){ return id !== NO_ACC_FILTER; });
-  var cur = state.accounts.map(function(a){ return a.id; });
+  var cur = state.accounts.map(function(a){ return a.id; }).filter(function(id){ return ids.indexOf(id) !== -1; });
   if(ids.join("|") === cur.join("|")) return;
   setTimeout(function(){
-    state.accounts.sort(function(a,b){ return ids.indexOf(a.id) - ids.indexOf(b.id); });
+    // 화면에 보이는 카드끼리만 자리를 바꾸고, 꺼둔 카드는 제자리 유지
+    var byId = {}; state.accounts.forEach(function(a){ byId[a.id] = a; });
+    var k = 0;
+    state.accounts = state.accounts.map(function(a){ return ids.indexOf(a.id) !== -1 ? byId[ids[k++]] : a; });
     saveState();
     render();
   }, 170);
@@ -5639,7 +5668,8 @@ function setTxType(type){
   document.getElementById("fFixedModeField").style.display = type === "expense" ? "block" : "none";
   if(type === "expense"){
     var accSel = document.getElementById("fAccount");
-    accSel.innerHTML = '<option value="">선택 안함</option>' + state.accounts.map(function(a){ return '<option value="'+a.id+'">'+escapeHtml(a.name)+'</option>'; }).join("");
+    var editTx = ui.editingTxId ? state.transactions.filter(function(t){ return t.id === ui.editingTxId; })[0] : null;
+    accSel.innerHTML = '<option value="">선택 안함</option>' + state.accounts.filter(function(a){ return !a.off || (editTx && editTx.account === a.id); }).map(function(a){ return '<option value="'+a.id+'">'+escapeHtml(a.name)+'</option>'; }).join("");
   }
   var recField = document.getElementById("fRecurringField");
   if(recField) recField.style.display = (type === "expense" && !ui.editingTxId) ? "block" : "none";
