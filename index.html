@@ -1012,7 +1012,7 @@ table.bprev tr.hdr td{background:var(--card-2);}
 .txmore.open{display:block;animation:panelIn .22s var(--ease);}
 /* 카테고리 두 글자 아이콘 */
 .txrow .txcat{font-size:12.5px;letter-spacing:-0.04em;white-space:nowrap;}
-/* ===== 살림 (살 것·할 일 / 기한 관리) ===== */
+/* ===== 살림 (일정 / 살 것·할 일 / 기한 관리) ===== */
 .navgroup{font-size:11px;font-weight:800;color:var(--text-dim);padding:12px 12px 4px;}
 .navgroup.sep{border-top:1px solid var(--border);margin-top:10px;}
 .navitem{position:relative;}
@@ -1173,6 +1173,7 @@ table.bprev tr.hdr td{background:var(--card-2);}
       </div>
 
       <div class="tabpanel" id="panel-schedule" data-tab="schedule">
+        <div class="salimseg"><button data-salim="schedule" class="active">일정</button><button data-salim="shop">살 것 · 할 일</button><button data-salim="stock">기한 관리</button></div>
         <div id="scheduleCal"></div>
         <div id="scheduleDay"></div>
       </div>
@@ -1184,13 +1185,13 @@ table.bprev tr.hdr td{background:var(--card-2);}
       </div>
 
       <div class="tabpanel" id="panel-stock" data-tab="stock">
-        <div class="salimseg"><button data-salim="shop">살 것 · 할 일</button><button data-salim="stock" class="active">기한 관리</button></div>
+        <div class="salimseg"><button data-salim="schedule">일정</button><button data-salim="shop">살 것 · 할 일</button><button data-salim="stock" class="active">기한 관리</button></div>
         <div class="stockgrid" id="stockGrid"></div>
         <div class="babybar" id="stockUndo"><span id="stockUndoText"></span><button id="stockUndoBtn">되돌리기</button></div>
       </div>
 
       <div class="tabpanel" id="panel-shop" data-tab="shop">
-        <div class="salimseg"><button data-salim="shop" class="active">살 것 · 할 일</button><button data-salim="stock">기한 관리</button></div>
+        <div class="salimseg"><button data-salim="schedule">일정</button><button data-salim="shop" class="active">살 것 · 할 일</button><button data-salim="stock">기한 관리</button></div>
         <div class="typetoggle" id="shopViewToggle">
           <button data-view="buy">🛒 살 것</button>
           <button data-view="todo" class="active">✅ 할 일</button>
@@ -2302,8 +2303,8 @@ var TABS = [
   {id:"home", label:"홈", s:"홈", ic:"🏠"},
   {id:"category", label:"카테고리", s:"카테고리", ic:"📊"},
   {id:"card", label:"카드별 지출", s:"카드", ic:"💳"},
-  {id:"schedule", label:"일정", s:"일정", ic:"🗓️"},
   {id:"caldiary", label:"가계부 달력", s:"달력", ic:"📅"},
+  {id:"schedule", label:"일정", s:"일정", ic:"🗓️"},
   {id:"shop", label:"살 것 · 할 일", s:"살림", ic:"✅"},
   {id:"stock", label:"기한 관리", s:"기한", ic:"⏳"}
 ];
@@ -2688,10 +2689,10 @@ function buildNav(){
   navlist.innerHTML = "";
   bottomNav.innerHTML = "";
   TABS.forEach(function(t){
-    if(t.id === "home" || t.id === "shop"){
+    if(t.id === "home" || t.id === "schedule"){
       var g = document.createElement("div");
-      g.className = "navgroup" + (t.id === "shop" ? " sep" : "");
-      g.textContent = t.id === "shop" ? "살림" : "가계";
+      g.className = "navgroup" + (t.id === "schedule" ? " sep" : "");
+      g.textContent = t.id === "schedule" ? "살림" : "가계";
       navlist.appendChild(g);
     }
     var b1 = document.createElement("button");
@@ -2699,19 +2700,20 @@ function buildNav(){
     b1.innerHTML = '<span class="ic">'+t.ic+'</span><span>'+t.label+'</span>';
     b1.addEventListener("click", function(){ switchTab(t.id); });
     navlist.appendChild(b1);
-    if(t.id === "stock") return;   // 모바일 하단바는 '살림' 한 칸으로 합침
+    if(t.id === "schedule" || t.id === "stock") return;   // 모바일 하단바는 '살림' 한 칸으로 합침
 
     var b2 = document.createElement("button");
     b2.className = "navitem"; b2.dataset.tab = t.id;
     b2.innerHTML = '<span class="ic">'+(t.id === "shop" ? "🧺" : t.ic)+'</span><span>'+(t.s || t.label)+'</span>';
-    b2.addEventListener("click", function(){ switchTab(t.id === "shop" ? (ui.salimTab || "shop") : t.id); });
+    b2.addEventListener("click", function(){ switchTab(t.id === "shop" ? (ui.salimTab || "schedule") : t.id); });
     bottomNav.appendChild(b2);
   });
 }
 
 function switchTab(tabId){
   ui.activeTab = tabId;
-  var isSalim = (tabId === "shop" || tabId === "stock");
+  var isSalim = (tabId === "schedule" || tabId === "shop" || tabId === "stock");
+  var noMoney = (tabId === "shop" || tabId === "stock");   // 월 이동·추가 버튼을 숨기는 탭 (일정은 유지)
   if(isSalim) ui.salimTab = tabId;
   document.querySelectorAll(".navitem[data-tab]").forEach(function(b){
     var inBottom = b.parentNode.id === "bottomNavList";
@@ -2723,8 +2725,8 @@ function switchTab(tabId){
   var tab = TABS.filter(function(t){ return t.id === tabId; })[0];
   document.getElementById("tabTitle").textContent = tab ? tab.label : "";
   var monthNav = document.getElementById("monthNav");
-  monthNav.style.display = isSalim ? "none" : "flex";
-  document.getElementById("btnAdd").style.display = isSalim ? "none" : "";
+  monthNav.style.display = noMoney ? "none" : "flex";
+  document.getElementById("btnAdd").style.display = noMoney ? "none" : "";
   var isCal = (tabId === "schedule" || tabId === "caldiary");
   document.getElementById("toggleAll").style.display = isCal ? "none" : "";
   document.getElementById("btnCardMenu").style.display = (tabId === "card" || tabId === "category") ? "flex" : "none";
