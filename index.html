@@ -1084,6 +1084,32 @@ table.bprev tr.hdr td{background:var(--card-2);}
 #homeLoanBox #btnAddLoanMini{background:var(--hover);color:var(--text);}
 /* 자금계획표: 항목이 없을 때 빈 표 테두리 숨김 */
 .plantable-wrap:has(> table:empty){display:none;}
+/* 월별 상세 (홈 6개월 추이에서 월을 누르면 열림) */
+.trend-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:14px;}
+.trend-head .cardtitle{margin-bottom:0;}
+.md-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px;}
+.md-nav h3{margin:0;}
+.md-sum{display:grid;grid-template-columns:repeat(3,1fr);background:var(--card-2);border-radius:var(--r-md);margin-bottom:6px;}
+.md-sum > div{padding:12px 6px;text-align:center;min-width:0;}
+.md-sum > div + div{border-left:1px solid var(--border);}
+.md-sum .l,.md-sum .p{font-size:var(--fs-xs);font-weight:600;color:var(--text-dim);}
+.md-sum .v{font-size:var(--fs-md);font-weight:800;letter-spacing:-0.03em;margin:4px 0 2px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;}
+.md-sec{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:20px 0 4px;font-size:var(--fs-base);font-weight:800;}
+.md-sec span:last-child{font-variant-numeric:tabular-nums;}
+.md-row{display:block;width:100%;border:none;background:none;color:var(--text);text-align:left;padding:10px 0 11px;border-bottom:1px solid var(--border);}
+.md-line{display:flex;align-items:center;gap:8px;font-size:var(--fs-md);}
+.md-line .nm{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere;}
+.md-line .amt{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.md-line .pct{width:38px;text-align:right;font-weight:700;color:var(--text-dim);font-variant-numeric:tabular-nums;}
+.md-line .arr{color:var(--text-dim);transition:transform .15s var(--ease);}
+.md-row[aria-expanded="true"] .arr{transform:rotate(90deg);}
+.md-bar{display:block;height:5px;border-radius:999px;background:var(--track);overflow:hidden;margin-top:8px;}
+.md-bar i{display:block;height:100%;border-radius:999px;}
+.md-txs{background:var(--card-2);border-radius:0 0 var(--r-md) var(--r-md);padding:4px 12px;}
+.md-tx{display:flex;gap:10px;font-size:var(--fs-sm);padding:7px 0;}
+.md-tx .d{color:var(--text-dim);width:36px;flex:none;font-variant-numeric:tabular-nums;}
+.md-tx .m{flex:1;min-width:0;overflow-wrap:anywhere;}
+.md-tx .a{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums;}
 </style>
 </head>
 <body>
@@ -1125,7 +1151,7 @@ table.bprev tr.hdr td{background:var(--card-2);}
         </div>
         <div class="cardbox" id="homeBudgetBox" style="margin-bottom:18px;"></div>
         <div class="cardbox" id="homeTrendBox" style="margin-bottom:18px;">
-          <div class="cardtitle">최근 6개월 추이</div>
+          <div class="trend-head"><div class="cardtitle">최근 6개월 추이</div><button type="button" class="pillbtn" id="btnMonthDetail">월별 상세 ›</button></div>
           <div class="chartwrap"><canvas id="trendChart"></canvas></div>
         </div>
         <div class="cardbox" id="homeRecentBox" style="margin-bottom:18px;">
@@ -1718,9 +1744,11 @@ table.bprev tr.hdr td{background:var(--card-2);}
     </div>
     <div class="sectiontitle">반복 고정비 관리</div>
     <div id="recurringManageList"></div>
-    <div class="sectiontitle">카테고리별 월 예산</div>
-    <div class="acchint" id="settingsBudgetHint" style="margin:0 0 8px;"></div>
-    <button class="btn-ghost" id="btnOpenBudget" style="width:100%;">예산 설정 열기</button>
+    <div id="settingsBudgetSec">
+      <div class="sectiontitle">카테고리별 월 예산</div>
+      <div class="acchint" id="settingsBudgetHint" style="margin:0 0 8px;"></div>
+      <button class="btn-ghost" id="btnOpenBudget" style="width:100%;">예산 설정 열기</button>
+    </div>
     <div class="setactions">
       <button id="btnExport">CSV로 내보내기</button>
       <button id="btnImportTrigger">CSV에서 가져오기</button>
@@ -1730,6 +1758,21 @@ table.bprev tr.hdr td{background:var(--card-2);}
     </div>
     <div class="modalbtns">
       <button class="btn-primary" id="btnCloseSettings" style="flex:1;">닫기</button>
+    </div>
+  </div>
+</div>
+
+<!-- Month detail modal -->
+<div class="overlay" id="monthDetailOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mdTitle">
+    <div class="md-nav">
+      <button type="button" class="navbtn" id="mdPrev" aria-label="이전 달">‹</button>
+      <h3 id="mdTitle"></h3>
+      <button type="button" class="navbtn" id="mdNext" aria-label="다음 달">›</button>
+    </div>
+    <div id="mdBody"></div>
+    <div class="modalbtns">
+      <button class="btn-primary" id="btnCloseMonthDetail" style="flex:1;">닫기</button>
     </div>
   </div>
 </div>
@@ -1806,7 +1849,7 @@ var STORAGE_KEY = "kr_cashflow_dashboard_v2";
 /* 파일 내용이 바뀔 때마다 이 값도 같이 바꿔주세요.
    iOS 홈화면 바로가기는 캐시를 오래 들고 있어서, 이 값이 서버 파일과 다르면
    "새 버전이 있어요" 배너를 띄워 강제 새로고침을 유도합니다. */
-var APP_VERSION = "2026-12-17-01";
+var APP_VERSION = "2026-12-24-01";
 /* =========================================================
    FIREBASE 접속 주소
    여기를 비워두면 앱 안의 [설정] 화면에서 직접 입력할 수 있습니다.
@@ -2388,6 +2431,10 @@ function defaultState(){
     budgets: null
   };
 }
+
+/* 예산 화면(홈 예산 칸, 설정의 예산 항목) 표시 여부. 지금은 안 써서 숨김 — true로 바꾸면 그대로 다시 나온다.
+   저장된 예산 값은 숨겨도 지워지지 않는다. */
+var SHOW_BUDGET_UI = false;
 
 /* ===== 카테고리별 월 예산 =====
    state.budgets = { cats: {카테고리: 월예산}, excluded: [예산 계산에서 빼는 카테고리], includeFixed: 고정비 포함 여부 }
@@ -3400,6 +3447,8 @@ function budgetedCats(){
 
 function renderHomeBudgetBox(){
   var box = document.getElementById("homeBudgetBox");
+  box.style.display = SHOW_BUDGET_UI ? "" : "none";
+  if(!SHOW_BUDGET_UI) return;
   var b = state.budgets;
   var cats = budgetedCats();
   var mk = budgetMonthKey();
@@ -3556,6 +3605,17 @@ function renderTrendChart(){
     },
     options: {
       responsive:true, maintainAspectRatio:false,
+      /* 터치하면 말풍선 대신 상세 창이 뜨도록 touch 이벤트는 받지 않음 (마우스를 올리면 말풍선은 그대로) */
+      events:["mousemove","mouseout","click"],
+      onHover:function(e, els, chart){ chart.canvas.style.cursor = trendMonthIndexAt(chart, e) === -1 ? "" : "pointer"; },
+      onClick:function(e, els, chart){
+        var i = trendMonthIndexAt(chart, e);
+        if(i === -1) return;
+        chart.setActiveElements([]);
+        chart.tooltip.setActiveElements([], { x:0, y:0 });
+        chart.update("none");
+        openMonthDetail(months[i].key);
+      },
       datasets:{ bar:{ categoryPercentage:0.62, barPercentage:0.9 } },
       scales:{
         x:{ grid:{ display:false }, border:{ display:false } },
@@ -3567,6 +3627,88 @@ function renderTrendChart(){
       }
     }
   });
+}
+
+/* 누른 위치가 몇 번째 달 칸인지. 막대가 짧아도 그 달의 세로 칸 전체와 아래 "N월" 글자까지 눌린다 (범례 등은 -1) */
+function trendMonthIndexAt(chart, e){
+  var x = chart.scales.x;
+  if(e.x < x.left || e.x > x.right || e.y < chart.chartArea.top || e.y > x.bottom) return -1;
+  var n = chart.data.labels.length;
+  return Math.max(0, Math.min(n-1, Math.floor((e.x - x.left) / (x.right - x.left) * n)));
+}
+
+/* ===== 월별 상세: 수입 출처·지출 카테고리별 금액과 비율 =====
+   그래프 막대와 숫자가 맞도록 결제 금액 그대로(n빵 정산분 포함) 집계한다. */
+var monthDetailKey = "";
+function pctText(part, total){
+  if(!(total > 0) || !(part > 0)) return "0%";
+  var p = part/total*100;
+  return p < 1 ? "<1%" : Math.round(p)+"%";
+}
+function monthDetailGroups(list){
+  var by = {};
+  list.forEach(function(t){
+    var k = t.category || "미분류";
+    var g = by["$"+k] || (by["$"+k] = { name:k, amt:0, txs:[] });
+    g.amt += Number(t.amount)||0;
+    g.txs.push(t);
+  });
+  return Object.keys(by).map(function(k){ return by[k]; }).sort(function(a,b){ return b.amt - a.amt; });
+}
+function monthDetailSectionHtml(title, list, total, emptyText){
+  var html = '<div class="md-sec"><span>'+title+'</span><span>'+won(total)+'</span></div>';
+  if(!list.length) return html + '<div class="acchint" style="margin:6px 0 0;">'+emptyText+'</div>';
+  return html + monthDetailGroups(list).map(function(g){
+    var w = total > 0 ? Math.max(0, Math.min(100, g.amt/total*100)) : 0;
+    var txs = g.txs.slice().sort(function(a,b){ return b.date.localeCompare(a.date) || (Number(b.amount)||0) - (Number(a.amount)||0); });
+    return '<button type="button" class="md-row" aria-expanded="false"><span class="md-line">'+
+        '<span class="legend-dot" style="background:'+catDisplayColor(g.name)+'"></span>'+
+        '<span class="nm">'+escapeHtml(g.name)+'</span><span class="amt">'+won(g.amt)+'</span>'+
+        '<span class="pct">'+pctText(g.amt, total)+'</span><span class="arr" aria-hidden="true">›</span></span>'+
+        '<span class="md-bar"><i style="width:'+w.toFixed(1)+'%;background:'+catDisplayColor(g.name)+'"></i></span></button>'+
+      '<div class="md-txs" hidden>'+txs.map(function(t){
+        var memo = String(t.memo||"").trim();
+        return '<div class="md-tx"><span class="d">'+Number(t.date.slice(5,7))+'/'+Number(t.date.slice(8,10))+'</span>'+
+          '<span class="m">'+escapeHtml(memo || g.name)+'</span><span class="a">'+won(t.amount)+'</span></div>';
+      }).join("")+'</div>';
+  }).join("");
+}
+function renderMonthDetail(){
+  var list = state.transactions.filter(function(t){ return txMonthKey(t.date) === monthDetailKey; });
+  var tot = periodTotals(list);
+  var inc = list.filter(function(t){ return t.type === "income"; });
+  var exp = list.filter(function(t){ return t.type === "expense" && !isSaving(t); });
+  var sav = list.filter(isSaving);
+  var settled = exp.reduce(function(s,t){ return s + (Number(t.amount)||0) - netAmount(t); }, 0);
+  document.getElementById("mdTitle").textContent = Number(monthDetailKey.slice(0,4))+"년 "+Number(monthDetailKey.slice(5,7))+"월";
+  function ofIncome(v){ return '<div class="p">'+(tot.income > 0 ? '수입의 '+pctText(v, tot.income) : '&nbsp;')+'</div>'; }
+  var html = '<div class="md-sum">'+
+    '<div><div class="l">수입</div><div class="v" style="color:var(--income)">'+won(tot.income)+'</div><div class="p">'+inc.length+'건</div></div>'+
+    '<div><div class="l">지출</div><div class="v" style="color:var(--expense)">'+won(tot.expense)+'</div>'+ofIncome(tot.expense)+'</div>'+
+    '<div><div class="l">저축</div><div class="v" style="color:var(--saving)">'+won(tot.saving)+'</div>'+ofIncome(tot.saving)+'</div></div>';
+  html += monthDetailSectionHtml("수입 출처", inc, tot.income, "이 달에는 수입 내역이 없어요.");
+  html += monthDetailSectionHtml("지출 카테고리", exp, tot.expense, "이 달에는 지출 내역이 없어요.");
+  if(settled > 0) html += '<div class="acchint" style="margin:8px 0 0;">n빵으로 정산받는 '+won(settled)+'이 포함된 금액이에요. 빼면 실제 부담은 '+won(tot.expense - settled)+'이에요.</div>';
+  if(sav.length) html += monthDetailSectionHtml("저축", sav, tot.saving, "");
+  var body = document.getElementById("mdBody");
+  body.innerHTML = html;
+  body.querySelectorAll(".md-row").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var open = btn.getAttribute("aria-expanded") !== "true";
+      btn.setAttribute("aria-expanded", String(open));
+      btn.nextElementSibling.hidden = !open;
+    });
+  });
+}
+function openMonthDetail(key){
+  monthDetailKey = key;
+  renderMonthDetail();
+  openOverlay("monthDetailOverlay");
+  document.querySelector("#monthDetailOverlay .modal").scrollTop = 0;
+}
+function shiftMonthDetail(dir){
+  var d = new Date(Number(monthDetailKey.slice(0,4)), Number(monthDetailKey.slice(5,7)) - 1 + dir, 1);
+  openMonthDetail(monthKeyFromDate(d.getFullYear(), d.getMonth()));
 }
 
 /* ================= INCOME TAB ================= */
@@ -6355,6 +6497,7 @@ function openSettingsModal(){
   document.querySelectorAll("#catGroupTabs button").forEach(function(b){ b.classList.toggle("active", b.dataset.g === "income"); });
   renderCatManageList();
   renderRecurringManageList();
+  document.getElementById("settingsBudgetSec").style.display = SHOW_BUDGET_UI ? "" : "none";
   document.getElementById("settingsBudgetHint").textContent = settingsBudgetHintText();
   renderOwnerColorList();
   var dOwner = deviceOwner();
@@ -6872,6 +7015,11 @@ function wireEvents(){
   });
   document.getElementById("settingsAddCat").addEventListener("click", addSettingsCategory);
   document.getElementById("settingsNewCat").addEventListener("keydown", function(e){ if(e.key==="Enter") addSettingsCategory(); });
+  document.getElementById("btnMonthDetail").addEventListener("click", function(){ openMonthDetail(todayIso().slice(0,7)); });
+  document.getElementById("mdPrev").addEventListener("click", function(){ shiftMonthDetail(-1); });
+  document.getElementById("mdNext").addEventListener("click", function(){ shiftMonthDetail(1); });
+  document.getElementById("btnCloseMonthDetail").addEventListener("click", function(){ closeOverlay("monthDetailOverlay"); });
+  document.getElementById("monthDetailOverlay").addEventListener("click", function(e){ if(e.target === this) closeOverlay("monthDetailOverlay"); });
   document.getElementById("btnOpenBudget").addEventListener("click", openBudgetModal);
   document.getElementById("btnSaveBudget").addEventListener("click", saveBudgetFromModal);
   document.getElementById("btnCancelBudget").addEventListener("click", function(){ closeOverlay("budgetOverlay"); });
